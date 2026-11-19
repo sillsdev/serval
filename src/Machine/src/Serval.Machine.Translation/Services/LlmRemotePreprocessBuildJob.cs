@@ -1,4 +1,4 @@
-﻿namespace Serval.Machine.Translation.Services;
+namespace Serval.Machine.Translation.Services;
 
 public class LlmRemotePreprocessBuildJob(
     [FromKeyedServices(EngineGroup.Translation)] IPlatformService platformService,
@@ -87,8 +87,7 @@ public class LlmRemotePreprocessBuildJob(
     )
     {
         IReadOnlyList<DiagnosticContract> diagnostics = GetDiagnostics(
-            stats.TrainCount,
-            stats.InferenceCount,
+            stats,
             sourceLanguageTag,
             targetLanguageTag,
             sourceLanguageHasNativeSupport: true,
