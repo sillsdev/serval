@@ -29,7 +29,7 @@ jobs:
         if: ${{ github.ref_name != 'main' }}
         env:
           MACHINE_BRANCH: ${{ github.ref_name }}
-        run: cd .. && git https://github.com/sillsdev/machine.git clone --depth 1 --branch "$MACHINE_BRANCH" && dotnet build machine
+        run: cd .. && git clone https://github.com/sillsdev/machine.git --depth 1 --branch "$MACHINE_BRANCH" && dotnet build machine
 
       - name: Restore dotnet tools
         run: dotnet tool restore
