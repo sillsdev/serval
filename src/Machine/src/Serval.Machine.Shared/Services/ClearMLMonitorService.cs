@@ -458,7 +458,9 @@ public abstract class ClearMLMonitorService<TEngine>(
             && cost is null
             && unpriced is null
         )
+        {
             return null;
+        }
         return new LlmUsageMetricsContract
         {
             RequestCount = (long?)requestCount,
