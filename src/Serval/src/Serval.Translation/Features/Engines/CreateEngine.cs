@@ -82,7 +82,7 @@ public class CreateEngineHandler(
                         engine.IsModelPersisted,
                         ct
                     );
-                return new CreateEngineResponse(mapper.Map(engine, usage));
+                return new CreateEngineResponse(mapper.Map(engine, []));
             },
             cancellationToken
         );

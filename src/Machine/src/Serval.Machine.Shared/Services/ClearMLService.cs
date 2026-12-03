@@ -84,10 +84,17 @@ public class ClearMLService(
         string projectId,
         string script,
         string dockerImage,
+        IReadOnlyDictionary<string, string>? dockerEnvironmentVariables = null,
         CancellationToken cancellationToken = default
     )
     {
         var snakeCaseEnvironment = JsonNamingPolicy.ConvertName(_env.EnvironmentName);
+        string dockerArguments = "--env ENV_FOR_DYNACONF=" + snakeCaseEnvironment;
+        if (dockerEnvironmentVariables is not null)
+        {
+            foreach ((string name, string value) in dockerEnvironmentVariables)
+                dockerArguments += $" --env {name}={QuoteShellArgument(value)}";
+        }
         var body = new JsonObject
         {
             ["name"] = buildId,
@@ -96,7 +103,7 @@ public class ClearMLService(
             ["container"] = new JsonObject
             {
                 ["image"] = dockerImage,
-                ["arguments"] = "--env ENV_FOR_DYNACONF=" + snakeCaseEnvironment,
+                ["arguments"] = dockerArguments,
             },
             ["type"] = "training",
         };
@@ -108,6 +115,8 @@ public class ClearMLService(
         }
         return taskId;
     }
+
+    private static string QuoteShellArgument(string value) => "'" + value.Replace("'", "'\\''") + "'";
 
     public async Task<bool> DeleteTaskAsync(string id, CancellationToken cancellationToken = default)
     {

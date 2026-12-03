@@ -15,6 +15,7 @@ public interface IClearMLService
         string projectId,
         string script,
         string dockerImage,
+        IReadOnlyDictionary<string, string>? dockerEnvironmentVariables = null,
         CancellationToken cancellationToken = default
     );
     Task<bool> DeleteTaskAsync(string id, CancellationToken cancellationToken = default);

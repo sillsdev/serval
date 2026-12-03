@@ -4,6 +4,126 @@ namespace Serval.Translation.Services;
 public class PlatformServiceTests
 {
     [Test]
+    public async Task UpdateLlmBuildMetrics_StoresTotalsInUsage()
+    {
+        var env = new TestEnvironment();
+        await env.Builds.InsertAsync(new Build
+        {
+            Id = "b0",
+            EngineRef = "e0",
+            Owner = "owner1",
+            ExecutionData = new() { TrainCount = 42, Warnings = ["existing"], Usage = new() { TotalCostCredits = 7 } },
+        });
+        var metrics = new Serval.Shared.Contracts.LlmBuildMetricsContract
+        {
+            ExampleCorpusSize = 12,
+            Llm = new() { RequestCount = 3, PromptTokens = 100, CompletionTokens = 40, ReportedCostUsd = 0.01 },
+            PostEditLlm = new() { RequestCount = 1, PromptTokens = 20, CompletionTokens = 10, ReportedCostUsd = 0.02 },
+        };
+
+        await env.PlatformService.UpdateLlmBuildMetricsAsync("wrong-engine", "b0", metrics);
+        Assert.That(env.Builds.Get("b0").ExecutionData.Usage!.TotalCostCredits, Is.EqualTo(7));
+        await env.PlatformService.UpdateLlmBuildMetricsAsync("e0", "b0", metrics);
+        await env.PlatformService.UpdateLlmBuildMetricsAsync("e0", "b0", metrics);
+
+        Build build = env.Builds.Get("b0");
+        Assert.That(build.ExecutionData.TrainCount, Is.EqualTo(42));
+        Assert.That(build.ExecutionData.Warnings, Is.EqualTo(new[] { "existing" }));
+        Assert.That(build.ExecutionData.Usage!.TotalCostCredits, Is.EqualTo(0.03m));
+        Assert.That(build.ExecutionData.Usage.TotalInputTokens, Is.EqualTo(120));
+        Assert.That(build.ExecutionData.Usage.TotalOutputTokens, Is.EqualTo(50));
+        var dto = new DtoMapper(Substitute.For<IUrlService>()).Map(build);
+        Assert.That(dto.ExecutionData.Usage!.TotalCostCredits, Is.EqualTo(0.03m));
+        Assert.That(dto.ExecutionData.Usage.TotalInputTokens, Is.EqualTo(120));
+        Assert.That(dto.ExecutionData.Usage.TotalOutputTokens, Is.EqualTo(50));
+    }
+
+    [Test]
+    public async Task UpdateLlmBuildMetrics_ReplacesUsageWithLatestPartialSnapshot()
+    {
+        var env = new TestEnvironment();
+        await env.Builds.InsertAsync(new Build { Id = "b0", EngineRef = "e0", Owner = "owner1" });
+        await env.PlatformService.UpdateLlmBuildMetricsAsync(
+            "e0",
+            "b0",
+            new() { Llm = new() { PromptTokens = 100, CompletionTokens = 30, ReportedCostUsd = 0.1 } }
+        );
+        await env.PlatformService.UpdateLlmBuildMetricsAsync(
+            "e0",
+            "b0",
+            new() { PostEditLlm = new() { PromptTokens = 20, ReportedCostUsd = 0.02, UnpricedRequestCount = 1 } }
+        );
+
+        BuildUsage usage = env.Builds.Get("b0").ExecutionData.Usage!;
+        Assert.That(usage.TotalCostCredits, Is.EqualTo(0.02m));
+        Assert.That(usage.TotalInputTokens, Is.EqualTo(20));
+        Assert.That(usage.TotalOutputTokens, Is.Zero);
+    }
+
+    [Test]
+    public async Task UpdateLlmBuildMetrics_WithoutUsagePreservesExistingUsage()
+    {
+        var env = new TestEnvironment();
+        await env.Builds.InsertAsync(new Build
+        {
+            Id = "b0",
+            EngineRef = "e0",
+            Owner = "owner1",
+            ExecutionData = new() { Usage = new() { TotalCostCredits = 7, TotalInputTokens = 4 } },
+        });
+
+        await env.PlatformService.UpdateLlmBuildMetricsAsync("e0", "b0", new() { ExampleCorpusSize = 12 });
+
+        BuildUsage usage = env.Builds.Get("b0").ExecutionData.Usage!;
+        Assert.That(usage.TotalCostCredits, Is.EqualTo(7));
+        Assert.That(usage.TotalInputTokens, Is.EqualTo(4));
+    }
+
+    [TestCase("model", "edited", "edited")]
+    [TestCase("model", "", "test")]
+    [TestCase("model", null, "test")]
+    [TestCase("", "edited", "test")]
+    [TestCase(null, "edited", "test")]
+    public async Task InsertPretranslationsAsync_PostEditOption(
+        string? postEditModel,
+        string? postEditedTranslation,
+        string expectedTranslation
+    )
+    {
+        var env = new TestEnvironment();
+        await env.Engines.InsertAsync(
+            new Engine
+            {
+                Id = "e0",
+                Owner = "owner1",
+                Type = "nmt",
+                SourceLanguage = "en",
+                TargetLanguage = "es",
+                Corpora = [],
+            }
+        );
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                Id = "b0",
+                EngineRef = "e0",
+                Owner = "owner1",
+                Options = postEditModel is null
+                    ? null
+                    : new Dictionary<string, object> { ["post_edit_model"] = postEditModel },
+            }
+        );
+
+        await env.PlatformService.InsertPretranslationsAsync("e0", "b0", GetTestPretranslations(postEditedTranslation));
+
+        Pretranslation pretranslation = (await env.Pretranslations.GetAllAsync(_ => true)).Single();
+        Assert.That(pretranslation.Translation, Is.EqualTo(expectedTranslation));
+        Assert.That(pretranslation.DraftTranslation, Is.EqualTo("test"));
+        Assert.That(pretranslation.PostEditedTranslation, Is.EqualTo(postEditedTranslation));
+        Assert.That(DtoMapper.Map(pretranslation).Translation, Is.EqualTo(expectedTranslation));
+    }
+
+    [Test]
     public async Task TestBuildStateTransitionsAsync()
     {
         var env = new TestEnvironment();
@@ -405,7 +525,9 @@ public class PlatformServiceTests
         Assert.That(env.Engines.Get("e0").CorpusSize, Is.EqualTo(1));
     }
 
-    private static async IAsyncEnumerable<PretranslationContract> GetTestPretranslations()
+    private static async IAsyncEnumerable<PretranslationContract> GetTestPretranslations(
+        string? postEditedTranslation = null
+    )
     {
         yield return new PretranslationContract
         {
@@ -414,6 +536,7 @@ public class PlatformServiceTests
             SourceRefs = ["ref1"],
             TargetRefs = ["ref1"],
             Translation = "test",
+            PostEditedTranslation = postEditedTranslation,
             SourceTokens = [],
             TranslationTokens = [],
             Alignment = [],

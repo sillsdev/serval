@@ -239,6 +239,7 @@ public class NmtEngineServiceTests
                     "project1",
                     Arg.Any<string>(),
                     Arg.Any<string>(),
+                    Arg.Any<IReadOnlyDictionary<string, string>?>(),
                     Arg.Any<CancellationToken>()
                 )
                 .Returns(Task.FromResult("job1"));

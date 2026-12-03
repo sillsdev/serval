@@ -6,8 +6,9 @@ public class DtoMapper(IUrlService urlService)
 {
     private readonly IUrlService _urlService = urlService;
 
-    public TranslationEngineDto Map(Engine source, Usage? usage)
+    public TranslationEngineDto Map(Engine source, IEnumerable<Build> builds)
     {
+        List<BuildUsage> usage = builds.Select(build => build.ExecutionData?.Usage).OfType<BuildUsage>().ToList();
         return new()
         {
             Id = source.Id,
@@ -22,7 +23,14 @@ public class DtoMapper(IUrlService urlService)
             Confidence = Math.Round(source.Confidence, 8),
             CorpusSize = source.CorpusSize,
             DateCreated = source.DateCreated,
-            Usage = Map(usage),
+            Usage = usage.Count == 0
+                ? null
+                : new BuildUsageDto
+                {
+                    TotalCostCredits = usage.Sum(item => item.TotalCostCredits),
+                    TotalInputTokens = usage.Sum(item => item.TotalInputTokens),
+                    TotalOutputTokens = usage.Sum(item => item.TotalOutputTokens),
+                },
         };
     }
 
@@ -262,11 +270,6 @@ public class DtoMapper(IUrlService urlService)
                 TotalInputTokens = source.TotalInputTokens,
                 TotalOutputTokens = source.TotalOutputTokens,
             };
-
-    private static UsageDto? Map(Usage? source) =>
-        source == null
-            ? null
-            : new() { TotalCostCredits = source.TotalCostCredits, CostLimitCredits = source.CostLimitCredits };
 }
 
 #pragma warning restore CS0612 // Type or member is obsolete

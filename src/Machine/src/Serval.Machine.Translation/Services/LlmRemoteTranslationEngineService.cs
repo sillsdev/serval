@@ -75,6 +75,18 @@ public class LlmRemoteTranslationEngineService(
         CancellationToken cancellationToken = default
     )
     {
+        JsonObject buildOptions = options is null
+            ? new JsonObject()
+            : JsonNode.Parse(options) as JsonObject
+                ?? throw new InvalidOperationException("Build options must be a JSON object.");
+        model ??= buildOptions["model"]?.GetValue<string>() ?? "openai/gpt-6.1-terra";
+        if (!LlmModelName.IsSupported(model))
+        {
+            throw new InvalidOperationException($"Unsupported LLM model '{model}'.");
+        }
+        buildOptions["model"] = model;
+        options = buildOptions.ToJsonString();
+
         bool building = !await buildJobService.StartBuildJobAsync(
             BuildJobRunnerType.Local,
             EngineType.LlmRemote,

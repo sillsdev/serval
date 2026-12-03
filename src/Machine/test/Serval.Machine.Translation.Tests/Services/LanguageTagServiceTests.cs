@@ -33,6 +33,17 @@ public class LanguageTagServiceTests
         Assert.That(internalCode, Is.EqualTo(internalCodeTruth));
     }
 
+    [TestCase("en", "English")]
+    [TestCase("eng", "English")]
+    [TestCase("es", "Spanish")]
+    [TestCase("hne", "Chhattisgarhi")]
+    public void TryGetLanguageName_FromSldr(string languageTag, string expectedName)
+    {
+        bool found = new LanguageTagService().TryGetLanguageName(languageTag, out string? name);
+        Assert.That(found, Is.True);
+        Assert.That(name, Is.EqualTo(expectedName));
+    }
+
     [Test]
     public void ConvertToFlores200CodeTest_InvalidLanguage() =>
         Assert.Throws<InvalidOperationException>(() =>

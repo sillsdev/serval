@@ -78,6 +78,24 @@ public class StartBuildHandler(
                     throw new ConflictException();
                 }
 
+                Dictionary<string, object>? options = MapOptions(request.BuildConfig.Options);
+                if (request.BuildConfig.Enhancements is { Count: > 0 } enhancements)
+                {
+                    if (enhancements.Count != 1 || enhancements[0].Type != "polish")
+                        throw new InvalidOperationException("Only one polish enhancement is supported.");
+                    options ??= [];
+                    options["post_edit_model"] = enhancements[0].Model
+                        ?? (options.TryGetValue("post_edit_model", out object? configuredModel) ? configuredModel : null)
+                        ?? "openai/gpt-6.1-terra";
+                }
+                if (options?.TryGetValue("post_edit_model", out object? postEditModel) == true && postEditModel is not null)
+                {
+                    if (postEditModel is not string model || !LlmModelName.IsSupported(model))
+                    {
+                        throw new InvalidOperationException("Unsupported post-edit LLM model.");
+                    }
+                }
+
                 Build build = new()
                 {
                     Id = idGenerator.GenerateId(),
@@ -86,7 +104,7 @@ public class StartBuildHandler(
                     Name = request.BuildConfig.Name,
                     Pretranslate = Map(engine, request.BuildConfig.Pretranslate),
                     TrainOn = Map(engine, request.BuildConfig.TrainOn),
-                    Options = MapOptions(request.BuildConfig.Options),
+                    Options = options,
                     DeploymentVersion = configuration.GetValue<string>("deploymentVersion") ?? "Unknown",
                     DateCreated = DateTime.UtcNow,
                     EngineType = engine.Type.ToKebabCase(),

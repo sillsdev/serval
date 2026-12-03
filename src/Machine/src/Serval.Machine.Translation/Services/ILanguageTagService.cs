@@ -10,4 +10,5 @@ public enum Flores200Support
 public interface ILanguageTagService
 {
     Flores200Support ConvertToFlores200Code(string languageTag, out string flores200Code);
+    bool TryGetLanguageName(string languageTag, [MaybeNullWhen(false)] out string languageName);
 }
