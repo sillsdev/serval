@@ -23,14 +23,15 @@ public class DtoMapper(IUrlService urlService)
             Confidence = Math.Round(source.Confidence, 8),
             CorpusSize = source.CorpusSize,
             DateCreated = source.DateCreated,
-            Usage = usage.Count == 0
-                ? null
-                : new BuildUsageDto
-                {
-                    TotalCostCredits = usage.Sum(item => item.TotalCostCredits),
-                    TotalInputTokens = usage.Sum(item => item.TotalInputTokens),
-                    TotalOutputTokens = usage.Sum(item => item.TotalOutputTokens),
-                },
+            Usage =
+                usage.Count == 0
+                    ? null
+                    : new BuildUsageDto
+                    {
+                        TotalCostCredits = usage.Sum(item => item.TotalCostCredits),
+                        TotalInputTokens = usage.Sum(item => item.TotalInputTokens),
+                        TotalOutputTokens = usage.Sum(item => item.TotalOutputTokens),
+                    },
         };
     }
 

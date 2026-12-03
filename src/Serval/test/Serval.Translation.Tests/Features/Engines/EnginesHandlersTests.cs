@@ -107,7 +107,14 @@ public class EnginesHandlersTests
     public async Task CreateEngine()
     {
         var env = new TestEnvironment();
-        await env.Usages.InsertAsync(new Usage { Owner = OWNER, TotalCostCredits = 99, CostLimitCredits = 100 });
+        await env.Usages.InsertAsync(
+            new Usage
+            {
+                Owner = OWNER,
+                TotalCostCredits = 99,
+                CostLimitCredits = 100,
+            }
+        );
         CreateEngineHandler handler = new(
             env.DataAccessContext,
             env.Engines,
@@ -142,50 +149,150 @@ public class EnginesHandlersTests
     {
         var env = new TestEnvironment();
         await env.CreateEngineWithTextFilesAsync();
-        await env.Engines.InsertAsync(new Engine
-        {
-            Id = "engine2", Owner = OWNER, SourceLanguage = "es", TargetLanguage = "en", Type = "Nmt", Corpora = [],
-        });
-        await env.Engines.InsertAsync(new Engine
-        {
-            Id = "engine3", Owner = OWNER, SourceLanguage = "es", TargetLanguage = "en", Type = "Nmt", Corpora = [],
-        });
-        await env.Engines.InsertAsync(new Engine
-        {
-            Id = "engine4", Owner = "other", SourceLanguage = "es", TargetLanguage = "en", Type = "Nmt", Corpora = [],
-        });
-        await env.Engines.InsertAsync(new Engine
-        {
-            Id = "engine5", Owner = OWNER, SourceLanguage = "es", TargetLanguage = "en", Type = "Nmt", Corpora = [],
-        });
-        await env.Engines.InsertAsync(new Engine
-        {
-            Id = "engine6", Owner = OWNER, SourceLanguage = "es", TargetLanguage = "en", Type = "Nmt", Corpora = [],
-        });
-        await env.Usages.InsertAsync(new Usage { Owner = OWNER, TotalCostCredits = 99, CostLimitCredits = 100 });
-        await env.Builds.InsertAsync(new Build
-        {
-            EngineRef = "engine1", Owner = OWNER,
-            ExecutionData = new() { Usage = new() { TotalCostCredits = 1.2m, TotalInputTokens = 10, TotalOutputTokens = 20 } },
-        });
-        await env.Builds.InsertAsync(new Build
-        {
-            EngineRef = "engine1", Owner = OWNER,
-            ExecutionData = new() { Usage = new() { TotalCostCredits = 0.3m, TotalInputTokens = 3, TotalOutputTokens = 4 } },
-        });
+        await env.Engines.InsertAsync(
+            new Engine
+            {
+                Id = "engine2",
+                Owner = OWNER,
+                SourceLanguage = "es",
+                TargetLanguage = "en",
+                Type = "Nmt",
+                Corpora = [],
+            }
+        );
+        await env.Engines.InsertAsync(
+            new Engine
+            {
+                Id = "engine3",
+                Owner = OWNER,
+                SourceLanguage = "es",
+                TargetLanguage = "en",
+                Type = "Nmt",
+                Corpora = [],
+            }
+        );
+        await env.Engines.InsertAsync(
+            new Engine
+            {
+                Id = "engine4",
+                Owner = "other",
+                SourceLanguage = "es",
+                TargetLanguage = "en",
+                Type = "Nmt",
+                Corpora = [],
+            }
+        );
+        await env.Engines.InsertAsync(
+            new Engine
+            {
+                Id = "engine5",
+                Owner = OWNER,
+                SourceLanguage = "es",
+                TargetLanguage = "en",
+                Type = "Nmt",
+                Corpora = [],
+            }
+        );
+        await env.Engines.InsertAsync(
+            new Engine
+            {
+                Id = "engine6",
+                Owner = OWNER,
+                SourceLanguage = "es",
+                TargetLanguage = "en",
+                Type = "Nmt",
+                Corpora = [],
+            }
+        );
+        await env.Usages.InsertAsync(
+            new Usage
+            {
+                Owner = OWNER,
+                TotalCostCredits = 99,
+                CostLimitCredits = 100,
+            }
+        );
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                EngineRef = "engine1",
+                Owner = OWNER,
+                ExecutionData = new()
+                {
+                    Usage = new()
+                    {
+                        TotalCostCredits = 1.2m,
+                        TotalInputTokens = 10,
+                        TotalOutputTokens = 20,
+                    },
+                },
+            }
+        );
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                EngineRef = "engine1",
+                Owner = OWNER,
+                ExecutionData = new()
+                {
+                    Usage = new()
+                    {
+                        TotalCostCredits = 0.3m,
+                        TotalInputTokens = 3,
+                        TotalOutputTokens = 4,
+                    },
+                },
+            }
+        );
         await env.Builds.InsertAsync(new Build { EngineRef = "engine1", Owner = OWNER });
-        await env.Builds.InsertAsync(new Build { EngineRef = "engine3", Owner = OWNER, ExecutionData = null! });
-        await env.Builds.InsertAsync(new Build { EngineRef = "engine6", Owner = OWNER, ExecutionData = new() { Usage = new() } });
-        await env.Builds.InsertAsync(new Build
-        {
-            EngineRef = "engine2", Owner = OWNER,
-            ExecutionData = new() { Usage = new() { TotalCostCredits = 2m, TotalInputTokens = 30, TotalOutputTokens = 40 } },
-        });
-        await env.Builds.InsertAsync(new Build
-        {
-            EngineRef = "engine1", Owner = "other",
-            ExecutionData = new() { Usage = new() { TotalCostCredits = 50, TotalInputTokens = 50, TotalOutputTokens = 50 } },
-        });
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                EngineRef = "engine3",
+                Owner = OWNER,
+                ExecutionData = null!,
+            }
+        );
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                EngineRef = "engine6",
+                Owner = OWNER,
+                ExecutionData = new() { Usage = new() },
+            }
+        );
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                EngineRef = "engine2",
+                Owner = OWNER,
+                ExecutionData = new()
+                {
+                    Usage = new()
+                    {
+                        TotalCostCredits = 2m,
+                        TotalInputTokens = 30,
+                        TotalOutputTokens = 40,
+                    },
+                },
+            }
+        );
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                EngineRef = "engine1",
+                Owner = "other",
+                ExecutionData = new()
+                {
+                    Usage = new()
+                    {
+                        TotalCostCredits = 50,
+                        TotalInputTokens = 50,
+                        TotalOutputTokens = 50,
+                    },
+                },
+            }
+        );
 
         var getHandler = new GetEngineHandler(env.Engines, env.Builds, env.DtoMapper);
         var listHandler = new GetAllEnginesHandler(env.Engines, env.Builds, env.DtoMapper);
@@ -195,11 +302,31 @@ public class EnginesHandlersTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(engine.Usage, Is.EqualTo(new BuildUsageDto { TotalCostCredits = 1.5m, TotalInputTokens = 13, TotalOutputTokens = 24 }));
+            Assert.That(
+                engine.Usage,
+                Is.EqualTo(
+                    new BuildUsageDto
+                    {
+                        TotalCostCredits = 1.5m,
+                        TotalInputTokens = 13,
+                        TotalOutputTokens = 24,
+                    }
+                )
+            );
             Assert.That(emptyEngine.Usage, Is.Null);
             Assert.That(all, Has.Length.EqualTo(5));
             Assert.That(all.Single(item => item.Id == "engine1").Usage, Is.EqualTo(engine.Usage));
-            Assert.That(all.Single(item => item.Id == "engine2").Usage, Is.EqualTo(new BuildUsageDto { TotalCostCredits = 2m, TotalInputTokens = 30, TotalOutputTokens = 40 }));
+            Assert.That(
+                all.Single(item => item.Id == "engine2").Usage,
+                Is.EqualTo(
+                    new BuildUsageDto
+                    {
+                        TotalCostCredits = 2m,
+                        TotalInputTokens = 30,
+                        TotalOutputTokens = 40,
+                    }
+                )
+            );
             Assert.That(all.Single(item => item.Id == "engine3").Usage, Is.Null);
             Assert.That(all.Single(item => item.Id == "engine5").Usage, Is.Null);
             Assert.That(all.Single(item => item.Id == "engine6").Usage, Is.EqualTo(new BuildUsageDto()));
@@ -333,14 +460,16 @@ public class EnginesHandlersTests
 
         Build? build = await env.Builds.GetAsync(response.Build.Id);
         Assert.That(build?.Options?["post_edit_model"], Is.EqualTo("openai/model"));
-        await env.TranslationEngineService.Received().StartBuildAsync(
-            engineId,
-            response.Build.Id,
-            Arg.Any<IReadOnlyList<ParallelCorpusContract>>(),
-            "{\"post_edit_model\":\"openai/model\"}",
-            null,
-            Arg.Any<CancellationToken>()
-        );
+        await env
+            .TranslationEngineService.Received()
+            .StartBuildAsync(
+                engineId,
+                response.Build.Id,
+                Arg.Any<IReadOnlyList<ParallelCorpusContract>>(),
+                "{\"post_edit_model\":\"openai/model\"}",
+                null,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [TestCase(null, "openai/gpt-6.1-terra")]
@@ -350,22 +479,41 @@ public class EnginesHandlersTests
         var env = new TestEnvironment();
         string engineId = (await env.CreateEngineWithTextFilesAsync()).Id;
         StartBuildHandler handler = new(
-            env.DataAccessContext, env.Engines, env.Builds, env.ContractMapper, env.EngineServiceFactory,
-            Substitute.For<ILogger<StartBuildHandler>>(), env.DtoMapper, new ObjectIdGenerator(),
+            env.DataAccessContext,
+            env.Engines,
+            env.Builds,
+            env.ContractMapper,
+            env.EngineServiceFactory,
+            Substitute.For<ILogger<StartBuildHandler>>(),
+            env.DtoMapper,
+            new ObjectIdGenerator(),
             Substitute.For<IConfiguration>()
         );
-        StartBuildResponse response = await handler.HandleAsync(new StartBuild(
-            OWNER, engineId, new TranslationBuildConfigDto
-            {
-                Enhancements = [new EnhancementConfigDto { Type = "polish", Model = model }],
-            }
-        ));
-
-        Assert.That((await env.Builds.GetAsync(response.Build.Id))!.Options!["post_edit_model"], Is.EqualTo(expectedModel));
-        await env.TranslationEngineService.Received().StartBuildAsync(
-            engineId, response.Build.Id, Arg.Any<IReadOnlyList<ParallelCorpusContract>>(),
-            Arg.Is<string>(value => value.Contains(expectedModel)), null, Arg.Any<CancellationToken>()
+        StartBuildResponse response = await handler.HandleAsync(
+            new StartBuild(
+                OWNER,
+                engineId,
+                new TranslationBuildConfigDto
+                {
+                    Enhancements = [new EnhancementConfigDto { Type = "polish", Model = model }],
+                }
+            )
         );
+
+        Assert.That(
+            (await env.Builds.GetAsync(response.Build.Id))!.Options!["post_edit_model"],
+            Is.EqualTo(expectedModel)
+        );
+        await env
+            .TranslationEngineService.Received()
+            .StartBuildAsync(
+                engineId,
+                response.Build.Id,
+                Arg.Any<IReadOnlyList<ParallelCorpusContract>>(),
+                Arg.Is<string>(value => value.Contains(expectedModel)),
+                null,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [TestCase("google/gemini")]
@@ -375,17 +523,29 @@ public class EnginesHandlersTests
         var env = new TestEnvironment();
         string engineId = (await env.CreateEngineWithTextFilesAsync()).Id;
         StartBuildHandler handler = new(
-            env.DataAccessContext, env.Engines, env.Builds, env.ContractMapper, env.EngineServiceFactory,
-            Substitute.For<ILogger<StartBuildHandler>>(), env.DtoMapper, new ObjectIdGenerator(),
+            env.DataAccessContext,
+            env.Engines,
+            env.Builds,
+            env.ContractMapper,
+            env.EngineServiceFactory,
+            Substitute.For<ILogger<StartBuildHandler>>(),
+            env.DtoMapper,
+            new ObjectIdGenerator(),
             Substitute.For<IConfiguration>()
         );
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => handler.HandleAsync(new StartBuild(
-            OWNER, engineId, new TranslationBuildConfigDto
-            {
-                Enhancements = [new EnhancementConfigDto { Type = "polish", Model = model }],
-            }
-        )));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            handler.HandleAsync(
+                new StartBuild(
+                    OWNER,
+                    engineId,
+                    new TranslationBuildConfigDto
+                    {
+                        Enhancements = [new EnhancementConfigDto { Type = "polish", Model = model }],
+                    }
+                )
+            )
+        );
     }
 
     [Test]

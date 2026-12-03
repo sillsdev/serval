@@ -307,15 +307,21 @@ public class PlatformService(
         CancellationToken cancellationToken = default
     )
     {
-        BuildUsage? usage = metrics.Llm is null && metrics.PostEditLlm is null
-            ? null
-            : new BuildUsage
-            {
-                TotalCostCredits = (decimal)(metrics.Llm?.ReportedCostUsd ?? 0)
-                    + (decimal)(metrics.PostEditLlm?.ReportedCostUsd ?? 0),
-                TotalInputTokens = checked((int)((metrics.Llm?.PromptTokens ?? 0) + (metrics.PostEditLlm?.PromptTokens ?? 0))),
-                TotalOutputTokens = checked((int)((metrics.Llm?.CompletionTokens ?? 0) + (metrics.PostEditLlm?.CompletionTokens ?? 0))),
-            };
+        BuildUsage? usage =
+            metrics.Llm is null && metrics.PostEditLlm is null
+                ? null
+                : new BuildUsage
+                {
+                    TotalCostCredits =
+                        (decimal)(metrics.Llm?.ReportedCostUsd ?? 0)
+                        + (decimal)(metrics.PostEditLlm?.ReportedCostUsd ?? 0),
+                    TotalInputTokens = checked(
+                        (int)((metrics.Llm?.PromptTokens ?? 0) + (metrics.PostEditLlm?.PromptTokens ?? 0))
+                    ),
+                    TotalOutputTokens = checked(
+                        (int)((metrics.Llm?.CompletionTokens ?? 0) + (metrics.PostEditLlm?.CompletionTokens ?? 0))
+                    ),
+                };
         await _builds.UpdateAsync(
             b => b.Id == buildId && b.EngineRef == engineId,
             u =>
@@ -438,9 +444,10 @@ public class PlatformService(
                     TextId = item.TextId,
                     SourceRefs = [.. item.SourceRefs],
                     TargetRefs = [.. item.TargetRefs],
-                    Translation = postEditEnabled && !string.IsNullOrEmpty(item.PostEditedTranslation)
-                        ? item.PostEditedTranslation
-                        : item.Translation,
+                    Translation =
+                        postEditEnabled && !string.IsNullOrEmpty(item.PostEditedTranslation)
+                            ? item.PostEditedTranslation
+                            : item.Translation,
                     DraftTranslation = item.Translation,
                     PostEditedTranslation = item.PostEditedTranslation,
                     SourceTokens = item.SourceTokens,

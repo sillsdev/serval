@@ -27,7 +27,8 @@ public class LlmRemoteClearMLBuildJobFactory(
         string targetLanguageName = engine.TargetLanguage;
         if (buildOptions is not null)
         {
-            JsonObject workerOptions = JsonNode.Parse(buildOptions) as JsonObject
+            JsonObject workerOptions =
+                JsonNode.Parse(buildOptions) as JsonObject
                 ?? throw new InvalidOperationException("Build options must be a JSON object.");
             sourceLanguageName = (string?)workerOptions["source_language_name"] ?? sourceLanguageName;
             targetLanguageName = (string?)workerOptions["target_language_name"] ?? targetLanguageName;
@@ -52,9 +53,11 @@ public class LlmRemoteClearMLBuildJobFactory(
             + $"    'trg_lang_name': {JsonSerializer.Serialize(targetLanguageName)},\n"
             + $"    'shared_file_uri': {JsonSerializer.Serialize(baseUri)},\n"
             + $"    'shared_file_folder': {JsonSerializer.Serialize(folder)},\n"
-            + (buildOptions is not null
-                ? $"    'build_options': '{Convert.ToBase64String(Encoding.UTF8.GetBytes(buildOptions))}',\n"
-                : "")
+            + (
+                buildOptions is not null
+                    ? $"    'build_options': '{Convert.ToBase64String(Encoding.UTF8.GetBytes(buildOptions))}',\n"
+                    : ""
+            )
             + "    'clearml': True\n"
             + "}\n"
             + "run(args)\n";

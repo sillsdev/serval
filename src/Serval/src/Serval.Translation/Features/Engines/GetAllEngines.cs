@@ -9,10 +9,9 @@ public class GetAllEnginesHandler(IRepository<Engine> engines, IRepository<Build
 {
     public async Task<GetAllEnginesResponse> HandleAsync(GetAllEngines request, CancellationToken cancellationToken)
     {
-        ILookup<string, Build> buildsByEngine = (await builds.GetAllAsync(
-            build => build.Owner == request.Owner,
-            cancellationToken
-        )).ToLookup(build => build.EngineRef);
+        ILookup<string, Build> buildsByEngine = (
+            await builds.GetAllAsync(build => build.Owner == request.Owner, cancellationToken)
+        ).ToLookup(build => build.EngineRef);
         IEnumerable<TranslationEngineDto> dtos = (
             await engines.GetAllAsync(e => e.Owner == request.Owner, cancellationToken)
         ).Select(engine => mapper.Map(engine, buildsByEngine[engine.Id]));

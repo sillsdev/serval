@@ -7,18 +7,37 @@ public class PlatformServiceTests
     public async Task UpdateLlmBuildMetrics_StoresTotalsInUsage()
     {
         var env = new TestEnvironment();
-        await env.Builds.InsertAsync(new Build
-        {
-            Id = "b0",
-            EngineRef = "e0",
-            Owner = "owner1",
-            ExecutionData = new() { TrainCount = 42, Warnings = ["existing"], Usage = new() { TotalCostCredits = 7 } },
-        });
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                Id = "b0",
+                EngineRef = "e0",
+                Owner = "owner1",
+                ExecutionData = new()
+                {
+                    TrainCount = 42,
+                    Warnings = ["existing"],
+                    Usage = new() { TotalCostCredits = 7 },
+                },
+            }
+        );
         var metrics = new Serval.Shared.Contracts.LlmBuildMetricsContract
         {
             ExampleCorpusSize = 12,
-            Llm = new() { RequestCount = 3, PromptTokens = 100, CompletionTokens = 40, ReportedCostUsd = 0.01 },
-            PostEditLlm = new() { RequestCount = 1, PromptTokens = 20, CompletionTokens = 10, ReportedCostUsd = 0.02 },
+            Llm = new()
+            {
+                RequestCount = 3,
+                PromptTokens = 100,
+                CompletionTokens = 40,
+                ReportedCostUsd = 0.01,
+            },
+            PostEditLlm = new()
+            {
+                RequestCount = 1,
+                PromptTokens = 20,
+                CompletionTokens = 10,
+                ReportedCostUsd = 0.02,
+            },
         };
 
         await env.PlatformService.UpdateLlmBuildMetricsAsync("wrong-engine", "b0", metrics);
@@ -42,16 +61,39 @@ public class PlatformServiceTests
     public async Task UpdateLlmBuildMetrics_ReplacesUsageWithLatestPartialSnapshot()
     {
         var env = new TestEnvironment();
-        await env.Builds.InsertAsync(new Build { Id = "b0", EngineRef = "e0", Owner = "owner1" });
-        await env.PlatformService.UpdateLlmBuildMetricsAsync(
-            "e0",
-            "b0",
-            new() { Llm = new() { PromptTokens = 100, CompletionTokens = 30, ReportedCostUsd = 0.1 } }
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                Id = "b0",
+                EngineRef = "e0",
+                Owner = "owner1",
+            }
         );
         await env.PlatformService.UpdateLlmBuildMetricsAsync(
             "e0",
             "b0",
-            new() { PostEditLlm = new() { PromptTokens = 20, ReportedCostUsd = 0.02, UnpricedRequestCount = 1 } }
+            new()
+            {
+                Llm = new()
+                {
+                    PromptTokens = 100,
+                    CompletionTokens = 30,
+                    ReportedCostUsd = 0.1,
+                },
+            }
+        );
+        await env.PlatformService.UpdateLlmBuildMetricsAsync(
+            "e0",
+            "b0",
+            new()
+            {
+                PostEditLlm = new()
+                {
+                    PromptTokens = 20,
+                    ReportedCostUsd = 0.02,
+                    UnpricedRequestCount = 1,
+                },
+            }
         );
 
         BuildUsage usage = env.Builds.Get("b0").ExecutionData.Usage!;
@@ -64,13 +106,18 @@ public class PlatformServiceTests
     public async Task UpdateLlmBuildMetrics_WithoutUsagePreservesExistingUsage()
     {
         var env = new TestEnvironment();
-        await env.Builds.InsertAsync(new Build
-        {
-            Id = "b0",
-            EngineRef = "e0",
-            Owner = "owner1",
-            ExecutionData = new() { Usage = new() { TotalCostCredits = 7, TotalInputTokens = 4 } },
-        });
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                Id = "b0",
+                EngineRef = "e0",
+                Owner = "owner1",
+                ExecutionData = new()
+                {
+                    Usage = new() { TotalCostCredits = 7, TotalInputTokens = 4 },
+                },
+            }
+        );
 
         await env.PlatformService.UpdateLlmBuildMetricsAsync("e0", "b0", new() { ExampleCorpusSize = 12 });
 

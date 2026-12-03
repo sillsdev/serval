@@ -451,7 +451,13 @@ public abstract class ClearMLMonitorService<TEngine>(
         double? completionTokens = GetOptionalMetric(task, $"{prefix}_completion_tokens");
         double? cost = GetOptionalMetric(task, $"{prefix}_reported_cost_usd");
         double? unpriced = GetOptionalMetric(task, $"{prefix}_unpriced_request_count");
-        if (requestCount is null && promptTokens is null && completionTokens is null && cost is null && unpriced is null)
+        if (
+            requestCount is null
+            && promptTokens is null
+            && completionTokens is null
+            && cost is null
+            && unpriced is null
+        )
             return null;
         return new LlmUsageMetricsContract
         {
@@ -470,7 +476,12 @@ public abstract class ClearMLMonitorService<TEngine>(
         LlmUsageMetricsContract? postEditLlm = GetLlmUsage(task, "post_edit_llm");
         return exampleCorpusSize is null && llm is null && postEditLlm is null
             ? null
-            : new LlmBuildMetricsContract { ExampleCorpusSize = exampleCorpusSize, Llm = llm, PostEditLlm = postEditLlm };
+            : new LlmBuildMetricsContract
+            {
+                ExampleCorpusSize = exampleCorpusSize,
+                Llm = llm,
+                PostEditLlm = postEditLlm,
+            };
     }
 
     private static IReadOnlyCollection<BuildPhase> GetPhases(ClearMLTask task)

@@ -8,9 +8,7 @@ public static class LlmModelName
     public static bool IsSupported(string? model) =>
         !string.IsNullOrWhiteSpace(model)
         && (
-            model.StartsWith(OpenAiPrefix, StringComparison.OrdinalIgnoreCase)
-                && model.Length > OpenAiPrefix.Length
-            || model.StartsWith(GeminiPrefix, StringComparison.OrdinalIgnoreCase)
-                && model.Length > GeminiPrefix.Length
+            model.StartsWith(OpenAiPrefix, StringComparison.OrdinalIgnoreCase) && model.Length > OpenAiPrefix.Length
+            || model.StartsWith(GeminiPrefix, StringComparison.OrdinalIgnoreCase) && model.Length > GeminiPrefix.Length
         );
 }

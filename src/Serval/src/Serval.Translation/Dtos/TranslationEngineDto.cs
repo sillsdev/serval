@@ -14,6 +14,7 @@ public record TranslationEngineDto
     public required double Confidence { get; init; }
     public required int CorpusSize { get; init; }
     public DateTime? DateCreated { get; init; }
+
     /// <summary>
     /// Totals reported by this engine's builds, or null when no build has reported usage.
     /// </summary>

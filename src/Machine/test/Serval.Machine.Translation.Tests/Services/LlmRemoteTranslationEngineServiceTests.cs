@@ -49,17 +49,37 @@ public class LlmRemoteTranslationEngineServiceTests
     public async Task StartBuildAsync_SendsEffectiveModel(string? model, string options, string expected)
     {
         var jobs = Substitute.For<IBuildJobService<TranslationEngine>>();
-        jobs.StartBuildJobAsync(Arg.Any<BuildJobRunnerType>(), Arg.Any<EngineType>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<BuildStage>(), Arg.Any<object?>(), Arg.Any<string?>(), Arg.Any<string?>(),
-            Arg.Any<CancellationToken>()).Returns(true);
+        jobs.StartBuildJobAsync(
+                Arg.Any<BuildJobRunnerType>(),
+                Arg.Any<EngineType>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<BuildStage>(),
+                Arg.Any<object?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         var service = new LlmRemoteTranslationEngineService(
-            Substitute.For<IPlatformService>(), new MemoryRepository<TranslationEngine>(), jobs
+            Substitute.For<IPlatformService>(),
+            new MemoryRepository<TranslationEngine>(),
+            jobs
         );
         StartBuildContract result = await service.StartBuildAsync(EngineId1, BuildId1, [], options, model);
         Assert.That(result.Model, Is.EqualTo(expected));
-        await jobs.Received().StartBuildJobAsync(BuildJobRunnerType.Local, EngineType.LlmRemote, EngineId1,
-            BuildId1, BuildStage.Preprocess, Arg.Any<object?>(), Arg.Is<string>(value => value.Contains(expected)),
-            expected, Arg.Any<CancellationToken>());
+        await jobs.Received()
+            .StartBuildJobAsync(
+                BuildJobRunnerType.Local,
+                EngineType.LlmRemote,
+                EngineId1,
+                BuildId1,
+                BuildStage.Preprocess,
+                Arg.Any<object?>(),
+                Arg.Is<string>(value => value.Contains(expected)),
+                expected,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [TestCase("")]
@@ -69,10 +89,13 @@ public class LlmRemoteTranslationEngineServiceTests
     public async Task StartBuildAsync_RejectsUnsupportedModel(string model)
     {
         var service = new LlmRemoteTranslationEngineService(
-            Substitute.For<IPlatformService>(), new MemoryRepository<TranslationEngine>(),
+            Substitute.For<IPlatformService>(),
+            new MemoryRepository<TranslationEngine>(),
             Substitute.For<IBuildJobService<TranslationEngine>>()
         );
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.StartBuildAsync(EngineId1, BuildId1, [], model: model));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.StartBuildAsync(EngineId1, BuildId1, [], model: model)
+        );
     }
 
     [Test]
@@ -165,9 +188,11 @@ public class LlmRemoteTranslationEngineServiceTests
             services.AddSingleton<IRepository<TranslationEngine>>(Engines);
             services.AddScoped<IDataAccessContext>(_ => new MemoryDataAccessContext());
             var sharedFiles = Substitute.For<ISharedFileService>();
-            sharedFiles.OpenWriteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            sharedFiles
+                .OpenWriteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult<Stream>(new MemoryStream()));
-            sharedFiles.OpenReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            sharedFiles
+                .OpenReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes("[]"))));
             services.AddSingleton(sharedFiles);
             services.AddSingleton(Substitute.For<IParallelCorpusService>());
@@ -184,7 +209,16 @@ public class LlmRemoteTranslationEngineServiceTests
             );
             var clearMLRunner = Substitute.For<IBuildJobRunner<TranslationEngine>>();
             clearMLRunner.Type.Returns(BuildJobRunnerType.ClearML);
-            clearMLRunner.CreateJobAsync(EngineType.LlmRemote, EngineId1, BuildId1, BuildStage.Train, Arg.Any<object?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            clearMLRunner
+                .CreateJobAsync(
+                    EngineType.LlmRemote,
+                    EngineId1,
+                    BuildId1,
+                    BuildStage.Train,
+                    Arg.Any<object?>(),
+                    Arg.Any<string?>(),
+                    Arg.Any<CancellationToken>()
+                )
                 .Returns(("clearml-job", (string?)null));
             var buildJobService = new BuildJobService<TranslationEngine>([jobRunner, clearMLRunner], Engines);
             _deferredBuildJobService = buildJobService;
@@ -197,19 +231,20 @@ public class LlmRemoteTranslationEngineServiceTests
 
         public Task WaitForBuildToFinishAsync() => WaitForBuildState(e => e.CurrentBuild is null);
 
-        public Task WaitForTrainAsync() =>
-            WaitForBuildState(e => e.CurrentBuild?.Stage is BuildStage.Train);
+        public Task WaitForTrainAsync() => WaitForBuildState(e => e.CurrentBuild?.Stage is BuildStage.Train);
 
-        public Task<bool> MarkTrainStartedAsync() => _deferredBuildJobService!.BuildJobStartedAsync(EngineId1, BuildId1);
+        public Task<bool> MarkTrainStartedAsync() =>
+            _deferredBuildJobService!.BuildJobStartedAsync(EngineId1, BuildId1);
 
-        public Task<bool> CompleteTrainAsync() => _deferredBuildJobService!.StartBuildJobAsync(
-            BuildJobRunnerType.Local,
-            EngineType.LlmRemote,
-            EngineId1,
-            BuildId1,
-            BuildStage.Postprocess,
-            (0, 0.0)
-        );
+        public Task<bool> CompleteTrainAsync() =>
+            _deferredBuildJobService!.StartBuildJobAsync(
+                BuildJobRunnerType.Local,
+                EngineType.LlmRemote,
+                EngineId1,
+                BuildId1,
+                BuildStage.Postprocess,
+                (0, 0.0)
+            );
 
         private async Task WaitForBuildState(Func<TranslationEngine, bool> predicate)
         {

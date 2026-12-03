@@ -17,5 +17,4 @@ public class LlmRemotePostprocessBuildJob(
         logger,
         sharedFileService,
         options
-    )
-{ }
+    ) { }

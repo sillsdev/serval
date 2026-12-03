@@ -100,11 +100,7 @@ public class ClearMLService(
             ["name"] = buildId,
             ["project"] = projectId,
             ["script"] = new JsonObject { ["diff"] = script },
-            ["container"] = new JsonObject
-            {
-                ["image"] = dockerImage,
-                ["arguments"] = dockerArguments,
-            },
+            ["container"] = new JsonObject { ["image"] = dockerImage, ["arguments"] = dockerArguments },
             ["type"] = "training",
         };
         JsonObject? result = await CallAsync("tasks", "create", body, cancellationToken);
