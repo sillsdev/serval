@@ -448,7 +448,6 @@ public class PlatformService(
                         postEditEnabled && !string.IsNullOrEmpty(item.PostEditedTranslation)
                             ? item.PostEditedTranslation
                             : item.Translation,
-                    DraftTranslation = item.Translation,
                     PostEditedTranslation = item.PostEditedTranslation,
                     SourceTokens = item.SourceTokens,
                     TranslationTokens = item.TranslationTokens,

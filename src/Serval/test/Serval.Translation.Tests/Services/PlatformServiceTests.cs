@@ -165,7 +165,6 @@ public class PlatformServiceTests
 
         Pretranslation pretranslation = (await env.Pretranslations.GetAllAsync(_ => true)).Single();
         Assert.That(pretranslation.Translation, Is.EqualTo(expectedTranslation));
-        Assert.That(pretranslation.DraftTranslation, Is.EqualTo("test"));
         Assert.That(pretranslation.PostEditedTranslation, Is.EqualTo(postEditedTranslation));
         Assert.That(DtoMapper.Map(pretranslation).Translation, Is.EqualTo(expectedTranslation));
     }
