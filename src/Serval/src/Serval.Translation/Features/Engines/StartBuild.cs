@@ -85,10 +85,8 @@ public class StartBuildHandler(
                         throw new InvalidOperationException("Only one polish enhancement is supported.");
                     options ??= [];
                     options["post_edit_model"] =
-                        enhancements[0].Model
-                        ?? (
-                            options.TryGetValue("post_edit_model", out object? configuredModel) ? configuredModel : null
-                        )
+                        (options.TryGetValue("post_edit_model", out object? configuredModel) ? configuredModel : null)
+                        ?? enhancements[0].Model
                         ?? "openai/gpt-6.1-terra";
                 }
                 if (
