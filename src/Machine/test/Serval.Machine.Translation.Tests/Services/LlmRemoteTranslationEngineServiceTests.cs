@@ -197,6 +197,7 @@ public class LlmRemoteTranslationEngineServiceTests
             services.AddSingleton(sharedFiles);
             services.AddSingleton(Substitute.For<IParallelCorpusService>());
             services.AddSingleton(Substitute.For<IBuildDiagnosticService>());
+            services.AddSingleton(Substitute.For<ILanguageTagService>());
             services.AddSingleton(buildJobOptions);
             services.AddSingleton(Substitute.For<ITranslationPlatformService>());
             services.AddLogging();
