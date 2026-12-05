@@ -2,6 +2,15 @@ namespace Serval.Translation.Features.Engines;
 
 internal static class BuildRepositoryExtensions
 {
+    internal static async Task<Build?> GetMostRecentCompletedBuildAsync(
+        this IRepository<Build> repository,
+        string engineId,
+        CancellationToken cancellationToken = default
+    ) =>
+        (await repository.GetAllAsync(b => b.EngineRef == engineId && b.State == JobState.Completed, cancellationToken))
+            .OrderByDescending(b => b.DateFinished)
+            .FirstOrDefault();
+
     internal static async Task<EntityChange<Build>> GetNewerRevisionAsync(
         this IRepository<Build> repository,
         Expression<Func<Build, bool>> filter,

@@ -488,23 +488,31 @@ public abstract class ClearMLMonitorService<TEngine>(
 
     private static IReadOnlyCollection<BuildPhase> GetPhases(ClearMLTask task)
     {
-        return
-        [
-            new BuildPhase
+        return new BuildPhase?[]
+        {
+            GetPhase(task, BuildPhaseStage.Train, "train"),
+            GetPhase(task, BuildPhaseStage.Inference, "inference"),
+            GetPhase(task, BuildPhaseStage.PostEdit, "post_edit"),
+            GetPhase(task, BuildPhaseStage.Align, "align"),
+        }
+            .OfType<BuildPhase>()
+            .ToArray();
+    }
+
+    private static BuildPhase? GetPhase(ClearMLTask task, BuildPhaseStage stage, string prefix)
+    {
+        int? step = GetUserPropertyInt(task, $"{prefix}_step");
+        int? stepCount = GetUserPropertyInt(task, $"{prefix}_step_count");
+        DateTime? started = GetUserPropertyDateTime(task, $"{prefix}_started");
+        return step is null && stepCount is null && started is null
+            ? null
+            : new BuildPhase
             {
-                Stage = BuildPhaseStage.Inference,
-                Step = GetUserPropertyInt(task, "inference_step"),
-                StepCount = GetUserPropertyInt(task, "inference_step_count"),
-                Started = GetUserPropertyDateTime(task, "inference_started"),
-            },
-            new BuildPhase
-            {
-                Stage = BuildPhaseStage.Train,
-                Step = GetUserPropertyInt(task, "train_step"),
-                StepCount = GetUserPropertyInt(task, "train_step_count"),
-                Started = GetUserPropertyDateTime(task, "train_started"),
-            },
-        ];
+                Stage = stage,
+                Step = step,
+                StepCount = stepCount,
+                Started = started,
+            };
     }
 
     private static string? GetUserProperty(ClearMLTask task, string name)

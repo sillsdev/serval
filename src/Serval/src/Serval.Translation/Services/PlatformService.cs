@@ -418,10 +418,6 @@ public class PlatformService(
             throw new EntityNotFoundException($"Could not find the Engine '{engineId}'.");
         int nextModelRevision = engine.ModelRevision + 1;
         Build? build = await _builds.GetAsync(b => b.Id == buildId, cancellationToken);
-        bool postEditEnabled =
-            build?.Options?.TryGetValue("post_edit_model", out object? postEditModel) == true
-            && postEditModel is string { Length: > 0 };
-
         var batch = new List<Pretranslation>();
         double logConfidenceTotal = 0.0;
         int confidenceCount = 0;
@@ -444,10 +440,7 @@ public class PlatformService(
                     TextId = item.TextId,
                     SourceRefs = [.. item.SourceRefs],
                     TargetRefs = [.. item.TargetRefs],
-                    Translation =
-                        postEditEnabled && !string.IsNullOrEmpty(item.PostEditedTranslation)
-                            ? item.PostEditedTranslation
-                            : item.Translation,
+                    Translation = item.Translation,
                     PostEditedTranslation = item.PostEditedTranslation,
                     SourceTokens = item.SourceTokens,
                     TranslationTokens = item.TranslationTokens,

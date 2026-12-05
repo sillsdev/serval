@@ -107,21 +107,7 @@ public class EnginesHandlersTests
     public async Task CreateEngine()
     {
         var env = new TestEnvironment();
-        await env.Usages.InsertAsync(
-            new Usage
-            {
-                Owner = OWNER,
-                TotalCostCredits = 99,
-                CostLimitCredits = 100,
-            }
-        );
-        CreateEngineHandler handler = new(
-            env.DataAccessContext,
-            env.Engines,
-            env.Usages,
-            env.EngineServiceFactory,
-            env.DtoMapper
-        );
+        CreateEngineHandler handler = new(env.DataAccessContext, env.Engines, env.EngineServiceFactory, env.DtoMapper);
         CreateEngineResponse response = await handler.HandleAsync(
             new CreateEngine(
                 OWNER,
@@ -202,14 +188,6 @@ public class EnginesHandlersTests
                 TargetLanguage = "en",
                 Type = "Nmt",
                 Corpora = [],
-            }
-        );
-        await env.Usages.InsertAsync(
-            new Usage
-            {
-                Owner = OWNER,
-                TotalCostCredits = 99,
-                CostLimitCredits = 100,
             }
         );
         await env.Builds.InsertAsync(
@@ -455,7 +433,15 @@ public class EnginesHandlersTests
         );
         using var options = System.Text.Json.JsonDocument.Parse("{\"post_edit_model\":\"openai/model\"}");
         StartBuildResponse response = await handler.HandleAsync(
-            new StartBuild(OWNER, engineId, new TranslationBuildConfigDto { Options = options.RootElement })
+            new StartBuild(
+                OWNER,
+                engineId,
+                new TranslationBuildConfigDto
+                {
+                    Options = options.RootElement,
+                    Enhancements = [new EnhancementConfigDto { Type = "polish", Model = "openai/enhancement-model" }],
+                }
+            )
         );
 
         Build? build = await env.Builds.GetAsync(response.Build.Id);
@@ -2663,6 +2649,7 @@ public class EnginesHandlersTests
         await env.Engines.UpdateAsync(e => e.Id == engineId, u => u.Inc(e => e.ModelRevision));
         GetPretranslationsByTextIdHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetPretranslationsByTextIdHandler>>()
         );
@@ -2678,12 +2665,59 @@ public class EnginesHandlersTests
     }
 
     [Test]
+    public async Task GetPretranslationsByTextId_UsesPostEditedTranslationWhenBuildEnablesPostEdit()
+    {
+        var env = new TestEnvironment();
+        string engineId = (await env.CreateParallelCorpusEngineWithParatextProjectAsync()).Id;
+        await env.Engines.UpdateAsync(e => e.Id == engineId, u => u.Inc(e => e.ModelRevision));
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                Id = "post-edit-build",
+                EngineRef = engineId,
+                Owner = OWNER,
+                DateFinished = DateTime.UtcNow,
+                State = JobState.Completed,
+                Options = new Dictionary<string, object> { ["post_edit_model"] = "openai/model" },
+            }
+        );
+        await env.Pretranslations.InsertAsync(
+            new Pretranslation
+            {
+                Id = "post-edit-pretranslation",
+                EngineRef = engineId,
+                ModelRevision = 1,
+                CorpusRef = "parallel-corpus1",
+                TextId = "MAT",
+                SourceRefs = [],
+                TargetRefs = [],
+                Translation = "draft",
+                PostEditedTranslation = "polished",
+            }
+        );
+        GetPretranslationsByTextIdHandler handler = new(
+            env.Engines,
+            env.Builds,
+            env.Pretranslations,
+            Substitute.For<ILogger<GetPretranslationsByTextIdHandler>>()
+        );
+
+        GetPretranslationsByTextIdResponse response = await handler.HandleAsync(
+            new(OWNER, engineId, "parallel-corpus1", "MAT")
+        );
+
+        Assert.That(response.Pretranslations!.Single().Translation, Is.EqualTo("polished"));
+        Assert.That((await env.Pretranslations.GetAsync("post-edit-pretranslation"))!.Translation, Is.EqualTo("draft"));
+    }
+
+    [Test]
     public async Task GetPretranslationsByTextId_EngineNotBuild()
     {
         var env = new TestEnvironment();
         string engineId = (await env.CreateParallelCorpusEngineWithParatextProjectAsync()).Id;
         GetPretranslationsByTextIdHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetPretranslationsByTextIdHandler>>()
         );
@@ -2706,6 +2740,7 @@ public class EnginesHandlersTests
         await env.Engines.UpdateAsync(e => e.Id == engineId, u => u.Inc(e => e.ModelRevision));
         GetPretranslationsByTextIdHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetPretranslationsByTextIdHandler>>()
         );
@@ -2720,6 +2755,36 @@ public class EnginesHandlersTests
         }
     }
 
+    [TestCase(JobState.Canceled)]
+    [TestCase(JobState.Faulted)]
+    public async Task GetMostRecentCompletedBuild_IgnoresUnsuccessfulBuilds(JobState unsuccessfulState)
+    {
+        var env = new TestEnvironment();
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                Id = "unsuccessful",
+                EngineRef = "engine1",
+                Owner = OWNER,
+                State = unsuccessfulState,
+                DateFinished = DateTime.UnixEpoch.AddDays(2),
+            }
+        );
+        Assert.That(await env.Builds.GetMostRecentCompletedBuildAsync("engine1"), Is.Null);
+
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                Id = "completed",
+                EngineRef = "engine1",
+                Owner = OWNER,
+                State = JobState.Completed,
+                DateFinished = DateTime.UnixEpoch.AddDays(1),
+            }
+        );
+        Assert.That((await env.Builds.GetMostRecentCompletedBuildAsync("engine1"))?.Id, Is.EqualTo("completed"));
+    }
+
     [Test]
     public async Task GetAllPretranslations()
     {
@@ -2728,6 +2793,7 @@ public class EnginesHandlersTests
         await env.Engines.UpdateAsync(e => e.Id == engineId, u => u.Inc(e => e.ModelRevision));
         GetAllPretranslationsHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetAllPretranslationsHandler>>()
         );
@@ -2749,6 +2815,7 @@ public class EnginesHandlersTests
         string engineId = (await env.CreateParallelCorpusEngineWithParatextProjectAsync()).Id;
         GetAllPretranslationsHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetAllPretranslationsHandler>>()
         );
@@ -2771,6 +2838,7 @@ public class EnginesHandlersTests
         await env.Engines.UpdateAsync(e => e.Id == engineId, u => u.Inc(e => e.ModelRevision));
         GetAllPretranslationsHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetAllPretranslationsHandler>>()
         );
@@ -2793,6 +2861,7 @@ public class EnginesHandlersTests
         await env.Engines.UpdateAsync(e => e.Id == engineId, u => u.Inc(e => e.ModelRevision));
         GetCorpusPretranslationsByTextIdHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetCorpusPretranslationsByTextIdHandler>>()
         );
@@ -2814,6 +2883,7 @@ public class EnginesHandlersTests
         string engineId = (await env.CreateParallelCorpusEngineWithParatextProjectAsync()).Id;
         GetCorpusPretranslationsByTextIdHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetCorpusPretranslationsByTextIdHandler>>()
         );
@@ -2836,6 +2906,7 @@ public class EnginesHandlersTests
         await env.Engines.UpdateAsync(e => e.Id == engineId, u => u.Inc(e => e.ModelRevision));
         GetCorpusPretranslationsByTextIdHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetCorpusPretranslationsByTextIdHandler>>()
         );
@@ -3199,7 +3270,6 @@ public class EnginesHandlersTests
 
             Pretranslations = new MemoryRepository<Pretranslation>();
             Builds = new MemoryRepository<Build>();
-            Usages = new MemoryRepository<Usage>();
             var parallelCorpusService = Substitute.For<IParallelCorpusService>();
             parallelCorpusService
                 .GetChapters(Arg.Any<IReadOnlyList<ParallelCorpusContract>>(), Arg.Any<string>(), Arg.Any<string>())
@@ -3223,7 +3293,6 @@ public class EnginesHandlersTests
         public IRepository<Engine> Engines { get; }
         public IRepository<Build> Builds { get; }
         public IRepository<Pretranslation> Pretranslations { get; }
-        public IRepository<Usage> Usages { get; }
         public ITranslationEngineService TranslationEngineService { get; }
         public IOptionsMonitor<ApiOptions> ApiOptions { get; }
         public ContractMapper ContractMapper { get; }

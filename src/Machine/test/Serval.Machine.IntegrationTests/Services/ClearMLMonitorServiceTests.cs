@@ -379,19 +379,27 @@ public class ClearMLMonitorServiceTests<TEngine, TClearMLMonitorService>(EngineT
         );
     }
 
-    [Test]
-    public async Task MonitorClearMLTasksPerDomain_InProgress_UpdatesProgressCorrectly()
+    [TestCase("50", 0.5)]
+    [TestCase("100", 1.0)]
+    public async Task MonitorClearMLTasksPerDomain_InProgress_UpdatesProgressCorrectly(
+        string reportedProgress,
+        double expectedProgress
+    )
     {
         TEngine engine = CreateTestEngine(jobState: BuildJobState.Active);
         SetupBuildingEngines(engine);
 
-        var runtimeInfo = new Dictionary<string, string> { { "progress", "50" } };
+        var runtimeInfo = new Dictionary<string, string> { { "progress", reportedProgress } };
 
         var hyperParams = new Dictionary<string, IReadOnlyDictionary<string, ClearMLParamsItem>>
         {
             [ClearMLMonitorService<TEngine>.UserProperties] = new Dictionary<string, ClearMLParamsItem>
             {
                 ["message"] = new() { Name = "message", Value = "Training epoch 5/10" },
+                ["post_edit_step"] = new() { Name = "post_edit_step", Value = "2" },
+                ["post_edit_step_count"] = new() { Name = "post_edit_step_count", Value = "4" },
+                ["align_step"] = new() { Name = "align_step", Value = "3" },
+                ["align_step_count"] = new() { Name = "align_step_count", Value = "8" },
             },
         };
 
@@ -422,10 +430,29 @@ public class ClearMLMonitorServiceTests<TEngine, TClearMLMonitorService>(EngineT
         await VerifyStatusUpdate(
             buildId: engine.CurrentBuild.BuildId,
             step: 5,
-            percentCompleted: 0.5,
+            percentCompleted: expectedProgress,
             queuePosition: 0,
             message: "Training epoch 5/10"
         );
+        await _platformService
+            .Received(1)
+            .UpdateBuildStatusAsync(
+                engine.CurrentBuild.BuildId,
+                Arg.Any<ProgressStatus>(),
+                Arg.Any<int>(),
+                Arg.Is<IReadOnlyCollection<BuildPhase>>(phases =>
+                    phases.Count == 2
+                    && phases.Any(phase =>
+                        phase.Stage == BuildPhaseStage.PostEdit && phase.Step == 2 && phase.StepCount == 4
+                    )
+                    && phases.Any(phase =>
+                        phase.Stage == BuildPhaseStage.Align && phase.Step == 3 && phase.StepCount == 8
+                    )
+                ),
+                Arg.Any<DateTime?>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Test]

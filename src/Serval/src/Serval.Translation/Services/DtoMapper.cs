@@ -133,17 +133,23 @@ public class DtoMapper(IUrlService urlService)
         };
     }
 
-    public static PretranslationDto Map(Pretranslation source)
+    public static PretranslationDto Map(Pretranslation source, bool usePostEditedTranslation = false)
     {
         return new PretranslationDto
         {
             TextId = source.TextId,
             SourceRefs = source.SourceRefs ?? [],
             TargetRefs = source.TargetRefs ?? [],
-            Translation = source.Translation,
+            Translation = usePostEditedTranslation && !string.IsNullOrEmpty(source.PostEditedTranslation)
+                ? source.PostEditedTranslation
+                : source.Translation,
             Confidence = source.Confidence ?? -1.0,
         };
     }
+
+    internal static bool UsesPostEdit(Build? build) =>
+        build?.Enhancements?.Any(enhancement => enhancement.Type == "polish") == true
+        || (build?.Options?.TryGetValue("post_edit_model", out object? model) == true && model is string { Length: > 0 });
 
     private PretranslateCorpusDto Map(string engineId, PretranslateCorpus source) =>
         new()

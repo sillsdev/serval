@@ -4,6 +4,8 @@ public enum BuildPhaseStage
 {
     Train,
     Inference,
+    PostEdit,
+    Align,
 }
 
 public record BuildPhase

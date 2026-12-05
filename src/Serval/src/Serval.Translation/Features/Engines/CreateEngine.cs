@@ -35,7 +35,6 @@ public record CreateEngineResponse(TranslationEngineDto Engine);
 public class CreateEngineHandler(
     IDataAccessContext dataAccessContext,
     IRepository<Engine> engines,
-    IRepository<Usage> usages,
     IEngineServiceFactory engineServiceFactory,
     DtoMapper mapper
 ) : IRequestHandler<CreateEngine, CreateEngineResponse>
@@ -51,14 +50,6 @@ public class CreateEngineHandler(
         return await dataAccessContext.WithTransactionAsync(
             async ct =>
             {
-                Usage? usage = await usages.GetAsync(u => u.Owner == request.Owner, ct);
-                if (usage is null)
-                {
-                    // The initial usage implementation is per-client
-                    usage = new() { Owner = request.Owner };
-                    await usages.InsertAsync(usage, ct);
-                }
-
                 Engine engine = new()
                 {
                     Name = request.EngineConfig.Name,

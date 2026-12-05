@@ -1,3 +1,5 @@
+using Serval.Translation.Features.Engines;
+
 namespace Serval.Translation.Services;
 
 public class UsfmGenerationService(
@@ -68,9 +70,7 @@ public class UsfmGenerationService(
             throw new EntityNotFoundException($"Could not find the corpus '{corpusId}' in engine '{engineId}'.");
         }
 
-        Build? build = (await _builds.GetAllAsync(b => b.EngineRef == engineId, cancellationToken))
-            .OrderByDescending(b => b.DateFinished)
-            .FirstOrDefault();
+        Build? build = await _builds.GetMostRecentCompletedBuildAsync(engineId, cancellationToken);
         if (build?.DateFinished is null)
             throw new InvalidOperationException($"Could not find any completed builds for engine '{engineId}'.");
 
@@ -137,6 +137,7 @@ public class UsfmGenerationService(
                 && pt.DeletedAt == null,
             cancellationToken
         );
+        bool usePostEditedTranslation = DtoMapper.UsesPostEdit(build);
 
         string? targetQuoteConvention = null;
         if (quoteNormalizationBehavior == PretranslationNormalizationBehavior.Denormalized)
@@ -166,7 +167,8 @@ public class UsfmGenerationService(
                 Map(embedBehavior),
                 Map(styleMarkerBehavior),
                 remarks,
-                targetQuoteConvention
+                targetQuoteConvention,
+                usePostEditedTranslation
             );
         }
 
@@ -187,7 +189,8 @@ public class UsfmGenerationService(
                 Map(styleMarkerBehavior),
                 placeParagraphMarkers: paragraphMarkerBehavior == PretranslationUsfmMarkerBehavior.PreservePosition,
                 remarks,
-                targetQuoteConvention
+                targetQuoteConvention,
+                usePostEditedTranslation
             );
         }
 
@@ -205,7 +208,8 @@ public class UsfmGenerationService(
         UpdateUsfmMarkerBehavior styleBehavior,
         bool placeParagraphMarkers,
         IEnumerable<(int, string)> remarks,
-        string? targetQuoteConvention
+        string? targetQuoteConvention,
+        bool usePostEditedTranslation
     )
     {
         return UpdateUsfm(
@@ -221,7 +225,8 @@ public class UsfmGenerationService(
             placeParagraphMarkers ? [new PlaceMarkersUsfmUpdateBlockHandler()] : null,
             remarks,
             targetQuoteConvention,
-            isSource: true
+            isSource: true,
+            usePostEditedTranslation
         );
     }
 
@@ -236,7 +241,8 @@ public class UsfmGenerationService(
         UpdateUsfmMarkerBehavior embedBehavior,
         UpdateUsfmMarkerBehavior styleBehavior,
         IEnumerable<(int, string)> remarks,
-        string? targetQuoteConvention
+        string? targetQuoteConvention,
+        bool usePostEditedTranslation
     )
     {
         return UpdateUsfm(
@@ -252,7 +258,8 @@ public class UsfmGenerationService(
             updateBlockHandlers: null,
             remarks,
             targetQuoteConvention,
-            isSource: false
+            isSource: false,
+            usePostEditedTranslation
         );
     }
 
@@ -269,7 +276,8 @@ public class UsfmGenerationService(
         IEnumerable<IUsfmUpdateBlockHandler>? updateBlockHandlers,
         IEnumerable<(int, string)> remarks,
         string? targetQuoteConvention,
-        bool isSource
+        bool isSource,
+        bool usePostEditedTranslation
     )
     {
         CorpusBundle corpusBundle = new(parallelCorpora);
@@ -286,7 +294,16 @@ public class UsfmGenerationService(
                 bookId,
                 [
                     .. pretranslations
-                        .Select(p => Map(p, isSource, targetSettings?.Versification, paragraphBehavior, styleBehavior))
+                        .Select(p =>
+                            Map(
+                                p,
+                                isSource,
+                                targetSettings?.Versification,
+                                paragraphBehavior,
+                                styleBehavior,
+                                usePostEditedTranslation
+                            )
+                        )
                         .Where(row => row.Refs.Any())
                         .OrderBy(row => row.Refs[0]),
                 ],
@@ -313,7 +330,8 @@ public class UsfmGenerationService(
         bool isSource,
         ScrVers? targetVersification,
         UpdateUsfmMarkerBehavior paragraphBehavior,
-        UpdateUsfmMarkerBehavior styleBehavior
+        UpdateUsfmMarkerBehavior styleBehavior,
+        bool usePostEditedTranslation
     )
     {
         Dictionary<string, object>? metadata = null;
@@ -340,7 +358,10 @@ public class UsfmGenerationService(
         [
             .. Map(pretranslation.TargetRefs ?? [], targetVersification).Select(r => isSource ? r : r.ToRelaxed()),
         ];
-        return new UpdateUsfmRow(refs, pretranslation.Translation, metadata);
+        string translation = usePostEditedTranslation && !string.IsNullOrEmpty(pretranslation.PostEditedTranslation)
+            ? pretranslation.PostEditedTranslation
+            : pretranslation.Translation;
+        return new UpdateUsfmRow(refs, translation, metadata);
     }
 
     private static IEnumerable<ScriptureRef> Map(IEnumerable<string> refs, ScrVers? versification)

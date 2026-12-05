@@ -126,49 +126,6 @@ public class PlatformServiceTests
         Assert.That(usage.TotalInputTokens, Is.EqualTo(4));
     }
 
-    [TestCase("model", "edited", "edited")]
-    [TestCase("model", "", "test")]
-    [TestCase("model", null, "test")]
-    [TestCase("", "edited", "test")]
-    [TestCase(null, "edited", "test")]
-    public async Task InsertPretranslationsAsync_PostEditOption(
-        string? postEditModel,
-        string? postEditedTranslation,
-        string expectedTranslation
-    )
-    {
-        var env = new TestEnvironment();
-        await env.Engines.InsertAsync(
-            new Engine
-            {
-                Id = "e0",
-                Owner = "owner1",
-                Type = "nmt",
-                SourceLanguage = "en",
-                TargetLanguage = "es",
-                Corpora = [],
-            }
-        );
-        await env.Builds.InsertAsync(
-            new Build
-            {
-                Id = "b0",
-                EngineRef = "e0",
-                Owner = "owner1",
-                Options = postEditModel is null
-                    ? null
-                    : new Dictionary<string, object> { ["post_edit_model"] = postEditModel },
-            }
-        );
-
-        await env.PlatformService.InsertPretranslationsAsync("e0", "b0", GetTestPretranslations(postEditedTranslation));
-
-        Pretranslation pretranslation = (await env.Pretranslations.GetAllAsync(_ => true)).Single();
-        Assert.That(pretranslation.Translation, Is.EqualTo(expectedTranslation));
-        Assert.That(pretranslation.PostEditedTranslation, Is.EqualTo(postEditedTranslation));
-        Assert.That(DtoMapper.Map(pretranslation).Translation, Is.EqualTo(expectedTranslation));
-    }
-
     [Test]
     public async Task TestBuildStateTransitionsAsync()
     {

@@ -33,6 +33,54 @@ public partial class UsfmGenerationServiceTests
         );
     }
 
+    [TestCase(JobState.Canceled)]
+    [TestCase(JobState.Faulted)]
+    public async Task GetUsfmAsync_UsesPostEditedTranslationFromLatestCompletedBuild(JobState unsuccessfulState)
+    {
+        using TestEnvironment env = new();
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                Id = "build-post-edit",
+                EngineRef = "engine1",
+                Owner = "owner1",
+                DateFinished = DateTime.UnixEpoch.AddDays(1),
+                State = JobState.Completed,
+                Options = new Dictionary<string, object> { ["post_edit_model"] = "openai/model" },
+            }
+        );
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                Id = "build-unsuccessful",
+                EngineRef = "engine1",
+                Owner = "owner1",
+                DateFinished = DateTime.UnixEpoch.AddDays(2),
+                State = unsuccessfulState,
+            }
+        );
+        await env.Pretranslations.UpdateAsync(
+            p => p.Id == "pt1",
+            update => update.Set(p => p.PostEditedTranslation, "Polished translation")
+        );
+
+        string usfm = await env.Service.GetUsfmAsync(
+            "engine1",
+            1,
+            "corpus1",
+            "MAT",
+            PretranslationUsfmTextOrigin.OnlyPretranslated,
+            PretranslationUsfmTemplate.Source,
+            PretranslationUsfmMarkerBehavior.Preserve,
+            PretranslationUsfmMarkerBehavior.Preserve,
+            PretranslationUsfmMarkerBehavior.Strip,
+            PretranslationNormalizationBehavior.Normalized
+        );
+
+        Assert.That(usfm, Does.Contain("Polished translation"));
+        Assert.That((await env.Pretranslations.GetAsync("pt1"))!.Translation, Does.Contain("Translated new paragraph"));
+    }
+
     [Test]
     public async Task GetUsfmAsync_Source_PreferPretranslated()
     {
@@ -585,6 +633,7 @@ public partial class UsfmGenerationServiceTests
                     EngineRef = "engine1",
                     Owner = "owner1",
                     DateFinished = DateTime.UnixEpoch,
+                    State = JobState.Completed,
                     TargetQuoteConvention = "standard_english",
                 },
                 new()
@@ -593,6 +642,7 @@ public partial class UsfmGenerationServiceTests
                     EngineRef = "parallel_engine1",
                     Owner = "owner1",
                     DateFinished = DateTime.UnixEpoch,
+                    State = JobState.Completed,
                     TargetQuoteConvention = "standard_english",
                     Pretranslate =
                     [
