@@ -63,4 +63,7 @@ public partial class LanguageTagService : ILanguageTagService
         }
         return Flores200Support.None;
     }
+
+    public bool TryGetLanguageName(string languageTag, [MaybeNullWhen(false)] out string languageName) =>
+        _parser.TryGetLanguageName(languageTag, out languageName);
 }

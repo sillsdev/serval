@@ -16,6 +16,7 @@ public partial class LanguageTagParser
     private static readonly Dictionary<string, string> StandardScripts = new() { { "Kore", "Hang" } };
 
     private readonly Dictionary<string, string> _defaultScripts;
+    private readonly Dictionary<string, string> _languageNames;
 
     [GeneratedRegex("(?'language'[a-zA-Z]{2,8})([_-](?'script'[a-zA-Z]{4}))?", RegexOptions.ExplicitCapture)]
     private static partial Regex LangTagPattern();
@@ -23,10 +24,13 @@ public partial class LanguageTagParser
     public LanguageTagParser()
     {
         // initialize SLDR language tags to retrieve latest langtags.json file
-        _defaultScripts = InitializeDefaultScripts();
+        (_defaultScripts, _languageNames) = InitializeLanguageData();
     }
 
-    private static Dictionary<string, string> InitializeDefaultScripts()
+    private static (
+        Dictionary<string, string> DefaultScripts,
+        Dictionary<string, string> LanguageNames
+    ) InitializeLanguageData()
     {
         Sldr.InitializeLanguageTags();
         string cachedAllTagsPath = Path.Combine(Sldr.SldrCachePath, "langtags.json");
@@ -46,10 +50,32 @@ public partial class LanguageTagParser
         var json = JsonNode.Parse(stream);
 
         Dictionary<string, string> defaultScripts = [];
+        Dictionary<string, string> languageNames = new(StringComparer.OrdinalIgnoreCase);
         foreach (JsonNode? entry in json!.AsArray())
         {
             if (entry is null)
                 continue;
+
+            string? languageName = (string?)entry["name"];
+            if (!string.IsNullOrWhiteSpace(languageName))
+            {
+                string? languageTagKey = (string?)entry["tag"];
+                if (languageTagKey is not null)
+                    languageNames.TryAdd(languageTagKey, languageName);
+
+                string? iso639_3 = (string?)entry["iso639_3"];
+                if (iso639_3 is not null)
+                    languageNames.TryAdd(iso639_3, languageName);
+
+                if (entry["tags"] is JsonArray languageTags)
+                {
+                    foreach (string? languageTag in languageTags.Select(value => (string?)value))
+                    {
+                        if (languageTag is not null)
+                            languageNames.TryAdd(languageTag, languageName);
+                    }
+                }
+            }
 
             var script = (string?)entry["script"];
             if (script is null)
@@ -75,7 +101,17 @@ public partial class LanguageTagParser
             if (tag is not null)
                 defaultScripts[tag] = script;
         }
-        return defaultScripts;
+        return (defaultScripts, languageNames);
+    }
+
+    public bool TryGetLanguageName(string languageTag, [MaybeNullWhen(false)] out string languageName)
+    {
+        string normalizedTag = languageTag.Replace('_', '-');
+        if (_languageNames.TryGetValue(normalizedTag, out languageName))
+            return true;
+
+        string primaryLanguage = normalizedTag.Split('-')[0];
+        return _languageNames.TryGetValue(primaryLanguage, out languageName);
     }
 
     public bool TryParse(

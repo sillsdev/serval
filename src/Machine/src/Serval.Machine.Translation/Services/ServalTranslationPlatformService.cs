@@ -31,6 +31,13 @@ public class ServalTranslationPlatformService(ITranslationPlatformService platfo
     public Task BuildRestartingAsync(string buildId, CancellationToken cancellationToken = default) =>
         _platformService.BuildRestartingAsync(buildId, cancellationToken);
 
+    public Task UpdateLlmBuildMetricsAsync(
+        string engineId,
+        string buildId,
+        LlmBuildMetricsContract metrics,
+        CancellationToken cancellationToken = default
+    ) => _platformService.UpdateLlmBuildMetricsAsync(engineId, buildId, metrics, cancellationToken);
+
     public Task UpdateBuildStatusAsync(
         string buildId,
         ProgressStatus progressStatus,
@@ -144,6 +151,7 @@ public class ServalTranslationPlatformService(ITranslationPlatformService platfo
                 SourceRefs = pretranslation.SourceRefs,
                 TargetRefs = pretranslation.TargetRefs,
                 Translation = pretranslation.Translation,
+                PostEditedTranslation = pretranslation.PostEditedTranslation,
                 SourceTokens = [.. pretranslation.SourceTokens],
                 TranslationTokens = [.. pretranslation.TranslationTokens],
                 Alignment =
@@ -177,6 +185,7 @@ public class ServalTranslationPlatformService(ITranslationPlatformService platfo
             string corpusId = "",
                 textId = "",
                 translation = "";
+            string? postEditedTranslation = null;
             double confidence = 0.0;
             IReadOnlyList<string> sourceRefs = [],
                 targetRefs = [],
@@ -215,6 +224,10 @@ public class ServalTranslationPlatformService(ITranslationPlatformService platfo
                             reader.Read();
                             translation = reader.GetString()!;
                             break;
+                        case "postEditedTranslation":
+                            reader.Read();
+                            postEditedTranslation = reader.GetString();
+                            break;
                         case "sourceTokens":
                             reader.Read();
                             sourceTokens = JsonSerializer.Deserialize<IList<string>>(ref reader, options)!.ToArray();
@@ -247,6 +260,7 @@ public class ServalTranslationPlatformService(ITranslationPlatformService platfo
                 SourceRefs = sourceRefs,
                 TargetRefs = targetRefs,
                 Translation = translation,
+                PostEditedTranslation = postEditedTranslation,
                 Alignment = alignedWordPairs,
                 SourceTokens = sourceTokens,
                 TranslationTokens = translationTokens,

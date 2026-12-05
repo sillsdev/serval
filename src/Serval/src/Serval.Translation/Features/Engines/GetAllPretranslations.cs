@@ -10,6 +10,7 @@ public record GetAllPretranslationsResponse(
 
 public class GetAllPretranslationsHandler(
     IRepository<Engine> engines,
+    IRepository<Build> builds,
     IRepository<Pretranslation> pretranslations,
     ILogger<GetAllPretranslationsHandler> logger
 ) : IRequestHandler<GetAllPretranslations, GetAllPretranslationsResponse>
@@ -34,6 +35,9 @@ public class GetAllPretranslationsHandler(
                 && pt.DeletedAt == null,
             cancellationToken
         );
+        bool usePostEditedTranslation = DtoMapper.UsesPostEdit(
+            await builds.GetMostRecentCompletedBuildAsync(request.EngineId, cancellationToken)
+        );
         logger.LogInformation(
             "Returning {Count} pretranslations for engine {EngineId}, parallel corpus {ParallelCorpusId}, and query {TextId}",
             results.Count,
@@ -41,7 +45,7 @@ public class GetAllPretranslationsHandler(
             request.ParallelCorpusId,
             request.TextId
         );
-        return new(status, Pretranslations: [.. results.Select(DtoMapper.Map)]);
+        return new(status, Pretranslations: [.. results.Select(p => DtoMapper.Map(p, usePostEditedTranslation))]);
     }
 }
 

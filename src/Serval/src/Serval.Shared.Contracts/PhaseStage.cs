@@ -4,4 +4,6 @@ public enum PhaseStage
 {
     Train,
     Inference,
+    PostEdit,
+    Align,
 }

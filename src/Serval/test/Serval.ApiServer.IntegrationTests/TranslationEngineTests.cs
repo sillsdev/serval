@@ -2141,24 +2141,27 @@ public class TranslationEngineTests
     }
 
     [Test]
-    public async Task StartBuildAsync_Enhancements()
+    public async Task StartBuildAsync_PostEditingOptions()
     {
-        const string Type = "polish";
+        const string Type = "general-review";
         const string Model = "openai/gpt-example";
 
         TranslationEnginesClient client = _env.CreateTranslationEnginesClient();
-        TranslationBuildConfig tbc = new() { Enhancements = [new() { Type = Type, Model = Model }] };
+        TranslationBuildConfig tbc = new() { PostEditingOptions = [new() { Type = Type, Model = Model }] };
         await Assert.ThrowsAsync<ServalApiException>(() => client.GetCurrentBuildAsync(NMT_ENGINE1_ID));
 
         TranslationBuild build = await client.StartBuildAsync(NMT_ENGINE1_ID, tbc);
         Assert.That(build, Is.Not.Null);
-        Assert.That(build.Enhancements, Is.Not.Null);
-        Assert.That(build.Enhancements, Has.Count.EqualTo(1));
-        Assert.That(build.Enhancements[0].Type, Is.EqualTo(Type));
-        Assert.That(build.Enhancements[0].Model, Is.EqualTo(Model));
+        Assert.That(build.PostEditingOptions, Is.Not.Null);
+        Assert.That(build.PostEditingOptions, Has.Count.EqualTo(1));
+        Assert.That(build.PostEditingOptions[0].Type, Is.EqualTo(Type));
+        Assert.That(build.PostEditingOptions[0].Model, Is.EqualTo(Model));
 
         build = await client.GetCurrentBuildAsync(NMT_ENGINE1_ID);
         Assert.That(build, Is.Not.Null);
+        Assert.That(build.PostEditingOptions, Has.Count.EqualTo(1));
+        Assert.That(build.PostEditingOptions[0].Type, Is.EqualTo(Type));
+        Assert.That(build.PostEditingOptions[0].Model, Is.EqualTo(Model));
     }
 
     [Test]
@@ -2194,6 +2197,7 @@ public class TranslationEngineTests
                 Id = BUILD1_ID,
                 EngineRef = ECHO_ENGINE1_ID,
                 Owner = "client1",
+                State = Serval.Shared.Contracts.JobState.Completed,
                 Revision = 1,
                 DateFinished = DateTime.UnixEpoch,
             }
@@ -2283,6 +2287,7 @@ public class TranslationEngineTests
                 Id = BUILD1_ID,
                 EngineRef = ECHO_ENGINE1_ID,
                 Owner = "client1",
+                State = Serval.Shared.Contracts.JobState.Completed,
                 Revision = 1,
                 DateFinished = DateTime.UnixEpoch,
             }

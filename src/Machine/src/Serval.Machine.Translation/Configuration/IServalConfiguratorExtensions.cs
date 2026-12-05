@@ -54,6 +54,7 @@ public static class IServalConfiguratorExtensions
 
         configurator.Services.AddScoped<IClearMLBuildJobFactory, NmtClearMLBuildJobFactory>();
         configurator.Services.AddScoped<IClearMLBuildJobFactory, SmtTransferClearMLBuildJobFactory>();
+        configurator.Services.AddScoped<IClearMLBuildJobFactory, LlmRemoteClearMLBuildJobFactory>();
 
         configurator.Services.AddSingleton<TranslationEngineClearMLMonitorService>();
         configurator.Services.AddSingleton<IClearMLQueueService<TranslationEngine>>(x =>

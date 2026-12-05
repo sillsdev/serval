@@ -100,6 +100,7 @@ public abstract class ClearMLMonitorService<TEngine>(
                     {
                         EngineType.SmtTransfer => EngineGroup.Translation,
                         EngineType.Nmt => EngineGroup.Translation,
+                        EngineType.LlmRemote => EngineGroup.Translation,
                         EngineType.Statistical => EngineGroup.WordAlignment,
                         _ => throw new InvalidEnumArgumentException(
                             nameof(engine.Type),
@@ -131,6 +132,16 @@ public abstract class ClearMLMonitorService<TEngine>(
 
                 if (engine.CurrentBuild.Stage == BuildStage.Train)
                 {
+                    LlmBuildMetricsContract? metrics = GetLlmMetrics(task);
+                    if (metrics is not null && engine.Type.ToEngineGroup() == EngineGroup.Translation)
+                    {
+                        await platformService.UpdateLlmBuildMetricsAsync(
+                            engine.EngineId,
+                            engine.CurrentBuild.BuildId,
+                            metrics,
+                            cancellationToken
+                        );
+                    }
                     if (
                         engine.CurrentBuild.JobState is BuildJobState.Pending
                         && task.Status
@@ -194,7 +205,7 @@ public abstract class ClearMLMonitorService<TEngine>(
                                 engine.Type,
                                 engine.EngineId,
                                 engine.CurrentBuild.BuildId,
-                                (int)GetMetric(task, SummaryMetric, TrainCorpusSizeVariant),
+                                (int)(GetOptionalMetric(task, "train_corpus_size") ?? metrics?.ExampleCorpusSize ?? 0),
                                 GetMetric(task, SummaryMetric, ConfidenceVariant),
                                 engine.CurrentBuild.Options,
                                 engine.CurrentBuild.Model,
@@ -427,25 +438,81 @@ public abstract class ClearMLMonitorService<TEngine>(
         return metricEvent.Value;
     }
 
+    private static double? GetOptionalMetric(ClearMLTask task, string name) =>
+        task.LastMetrics.TryGetValue(SummaryMetric, out var variants)
+        && variants.TryGetValue(CreateMD5(name), out var metric)
+            ? metric.Value
+            : null;
+
+    private static LlmUsageMetricsContract? GetLlmUsage(ClearMLTask task, string prefix)
+    {
+        double? requestCount = GetOptionalMetric(task, $"{prefix}_request_count");
+        double? promptTokens = GetOptionalMetric(task, $"{prefix}_prompt_tokens");
+        double? completionTokens = GetOptionalMetric(task, $"{prefix}_completion_tokens");
+        double? cost = GetOptionalMetric(task, $"{prefix}_reported_cost_usd");
+        double? unpriced = GetOptionalMetric(task, $"{prefix}_unpriced_request_count");
+        if (
+            requestCount is null
+            && promptTokens is null
+            && completionTokens is null
+            && cost is null
+            && unpriced is null
+        )
+        {
+            return null;
+        }
+        return new LlmUsageMetricsContract
+        {
+            RequestCount = (long?)requestCount,
+            PromptTokens = (long?)promptTokens,
+            CompletionTokens = (long?)completionTokens,
+            ReportedCostUsd = cost,
+            UnpricedRequestCount = (long?)unpriced,
+        };
+    }
+
+    private static LlmBuildMetricsContract? GetLlmMetrics(ClearMLTask task)
+    {
+        long? exampleCorpusSize = (long?)GetOptionalMetric(task, "example_corpus_size");
+        LlmUsageMetricsContract? llm = GetLlmUsage(task, "llm");
+        LlmUsageMetricsContract? postEditLlm = GetLlmUsage(task, "post_edit_llm");
+        return exampleCorpusSize is null && llm is null && postEditLlm is null
+            ? null
+            : new LlmBuildMetricsContract
+            {
+                ExampleCorpusSize = exampleCorpusSize,
+                Llm = llm,
+                PostEditLlm = postEditLlm,
+            };
+    }
+
     private static IReadOnlyCollection<BuildPhase> GetPhases(ClearMLTask task)
     {
-        return
-        [
-            new BuildPhase
+        return new BuildPhase?[]
+        {
+            GetPhase(task, BuildPhaseStage.Train, "train"),
+            GetPhase(task, BuildPhaseStage.Inference, "inference"),
+            GetPhase(task, BuildPhaseStage.PostEdit, "post_edit"),
+            GetPhase(task, BuildPhaseStage.Align, "align"),
+        }
+            .OfType<BuildPhase>()
+            .ToArray();
+    }
+
+    private static BuildPhase? GetPhase(ClearMLTask task, BuildPhaseStage stage, string prefix)
+    {
+        int? step = GetUserPropertyInt(task, $"{prefix}_step");
+        int? stepCount = GetUserPropertyInt(task, $"{prefix}_step_count");
+        DateTime? started = GetUserPropertyDateTime(task, $"{prefix}_started");
+        return step is null && stepCount is null && started is null
+            ? null
+            : new BuildPhase
             {
-                Stage = BuildPhaseStage.Inference,
-                Step = GetUserPropertyInt(task, "inference_step"),
-                StepCount = GetUserPropertyInt(task, "inference_step_count"),
-                Started = GetUserPropertyDateTime(task, "inference_started"),
-            },
-            new BuildPhase
-            {
-                Stage = BuildPhaseStage.Train,
-                Step = GetUserPropertyInt(task, "train_step"),
-                StepCount = GetUserPropertyInt(task, "train_step_count"),
-                Started = GetUserPropertyDateTime(task, "train_started"),
-            },
-        ];
+                Stage = stage,
+                Step = step,
+                StepCount = stepCount,
+                Started = started,
+            };
     }
 
     private static string? GetUserProperty(ClearMLTask task, string name)

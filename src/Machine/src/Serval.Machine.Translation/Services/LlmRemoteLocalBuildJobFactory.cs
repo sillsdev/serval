@@ -16,7 +16,6 @@ public class LlmRemoteLocalBuildJobFactory : ILocalBuildJobFactory
                 (IReadOnlyList<ParallelCorpusContract>)data!,
                 SerializerOptions
             ),
-            BuildStage.Train => null,
             BuildStage.Postprocess => data is (int tc, double conf)
                 ? JsonSerializer.Serialize(new PostprocessData(tc, conf), SerializerOptions)
                 : null,
@@ -40,10 +39,6 @@ public class LlmRemoteLocalBuildJobFactory : ILocalBuildJobFactory
                 var preprocessJob = ActivatorUtilities.CreateInstance<LlmRemotePreprocessBuildJob>(serviceProvider);
                 var corpora = JsonSerializer.Deserialize<List<ParallelCorpusContract>>(jobData!, SerializerOptions)!;
                 await preprocessJob.RunAsync(engineId, buildId, corpora, buildOptions, model, cancellationToken);
-                break;
-            case BuildStage.Train:
-                var trainJob = ActivatorUtilities.CreateInstance<LlmRemoteTrainingBuildJob>(serviceProvider);
-                await trainJob.RunAsync(engineId, buildId, null, buildOptions, model, cancellationToken);
                 break;
             case BuildStage.Postprocess:
                 var postprocessJob = ActivatorUtilities.CreateInstance<LlmRemotePostprocessBuildJob>(serviceProvider);

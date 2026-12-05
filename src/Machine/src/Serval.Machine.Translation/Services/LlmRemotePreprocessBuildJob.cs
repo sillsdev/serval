@@ -5,14 +5,14 @@ public class LlmRemotePreprocessBuildJob(
     IRepository<TranslationEngine> engines,
     IDataAccessContext dataAccessContext,
     ILogger<LlmRemotePreprocessBuildJob> logger,
+    ILanguageTagService languageTagService,
     IBuildJobService<TranslationEngine> buildJobService,
     ISharedFileService sharedFileService,
     IParallelCorpusService parallelCorpusService,
     IBuildDiagnosticService buildDiagnosticService,
-    ITranslationPlatformService translationPlatformService,
     IOptionsMonitor<BuildJobOptions> options
 )
-    : PreprocessBuildJob<TranslationEngine>(
+    : TranslationPreprocessBuildJob(
         platformService,
         engines,
         dataAccessContext,
@@ -24,7 +24,55 @@ public class LlmRemotePreprocessBuildJob(
         options
     )
 {
-    protected override BuildJobRunnerType TrainJobRunnerType => BuildJobRunnerType.Local;
+    private readonly ILanguageTagService _languageTagService = languageTagService;
+
+    protected override BuildJobRunnerType TrainJobRunnerType => BuildJobRunnerType.ClearML;
+
+    protected override async Task DoWorkAsync(
+        string engineId,
+        string buildId,
+        IReadOnlyList<ParallelCorpusContract> data,
+        string? buildOptions,
+        string? model,
+        CancellationToken cancellationToken
+    )
+    {
+        TranslationEngine? engine = await Engines.GetAsync(e => e.EngineId == engineId, cancellationToken);
+        if (engine is null)
+            throw new OperationCanceledException($"Engine {engineId} does not exist. Build canceled.");
+
+        var sourceCorpora = data.SelectMany(corpus => corpus.SourceCorpora).ToArray();
+        var targetCorpora = data.SelectMany(corpus => corpus.TargetCorpora).ToArray();
+        string sourceLanguageName = GetLanguageName(sourceCorpora, engine.SourceLanguage);
+        string targetLanguageName = GetLanguageName(targetCorpora, engine.TargetLanguage);
+        JsonObject options = buildOptions is null ? [] : JsonNode.Parse(buildOptions) as JsonObject ?? [];
+        options["source_language_name"] = sourceLanguageName;
+        options["target_language_name"] = targetLanguageName;
+
+        await base.DoWorkAsync(engineId, buildId, data, options.ToJsonString(), model, cancellationToken);
+    }
+
+    private string GetLanguageName(IEnumerable<MonolingualCorpusContract> corpora, string languageTag)
+    {
+        foreach (
+            MonolingualCorpusContract corpus in corpora.Where(c =>
+                string.Equals(c.Language, languageTag, StringComparison.OrdinalIgnoreCase)
+            )
+        )
+        {
+            foreach (CorpusFileContract file in corpus.Files.Where(f => f.Format == FileFormat.Paratext))
+            {
+                using System.IO.Compression.ZipArchive archive = System.IO.Compression.ZipFile.OpenRead(file.Location);
+                string? projectLanguage = ZipParatextProjectSettingsParser.Parse(archive).Language;
+                if (!string.IsNullOrWhiteSpace(projectLanguage))
+                    return projectLanguage;
+            }
+        }
+
+        return _languageTagService.TryGetLanguageName(languageTag, out string? languageName)
+            ? languageName
+            : languageTag;
+    }
 
     protected override async Task UpdateBuildExecutionData(
         string engineId,
@@ -100,68 +148,5 @@ public class LlmRemotePreprocessBuildJob(
             Usage = new BuildUsageContract(),
         };
         await PlatformService.UpdateBuildExecutionDataAsync(engineId, buildId, executionData, cancellationToken);
-    }
-
-    protected override async Task<PreprocessStats> WriteDataFilesAsync(
-        string engineId,
-        string buildId,
-        IReadOnlyList<ParallelCorpusContract> parallelCorpora,
-        string? buildOptions,
-        CancellationToken cancellationToken
-    )
-    {
-        (bool isTrainFilteredByChapter, bool isPretranslateFilteredByChapter) = CheckChapterFilters(parallelCorpora);
-        var preprocessStats = new PreprocessStats
-        {
-            IsTrainFilteredByChapter = isTrainFilteredByChapter,
-            IsInferenceFilteredByChapter = isPretranslateFilteredByChapter,
-        };
-
-        List<PretranslationContract> pretranslations = [];
-        await ParallelCorpusService.PreprocessAsync(
-            parallelCorpora,
-            (row, _) =>
-            {
-                if (row.SourceSegment.Length > 0 && row.TargetSegment.Length > 0)
-                    preprocessStats.UpdateTrainCount(row);
-                return Task.CompletedTask;
-            },
-            (row, isInTrainingData, corpusId) =>
-            {
-                string[] tokens = row.SourceSegment.Split();
-                pretranslations.Add(
-                    new PretranslationContract
-                    {
-                        CorpusId = corpusId,
-                        TextId = row.TextId,
-                        SourceRefs = [.. row.SourceRefs.Select(r => r.ToString()!)],
-                        TargetRefs = [.. row.TargetRefs.Select(r => r.ToString()!)],
-                        Translation = row.SourceSegment,
-                        SourceTokens = tokens,
-                        TranslationTokens = tokens,
-                        Alignment =
-                        [
-                            .. tokens.Select(
-                                (_, i) => new AlignedWordPairContract { SourceIndex = i, TargetIndex = i }
-                            ),
-                        ],
-                        Confidence = 1.0,
-                    }
-                );
-                if (row.SourceSegment.Length > 0 && !isInTrainingData)
-                    preprocessStats.UpdateInferenceCount(row);
-                cancellationToken.ThrowIfCancellationRequested();
-                return Task.CompletedTask;
-            }
-        );
-
-        await translationPlatformService.InsertPretranslationsAsync(
-            engineId,
-            buildId,
-            pretranslations.ToAsyncEnumerable(),
-            cancellationToken
-        );
-
-        return preprocessStats;
     }
 }

@@ -107,13 +107,7 @@ public class EnginesHandlersTests
     public async Task CreateEngine()
     {
         var env = new TestEnvironment();
-        CreateEngineHandler handler = new(
-            env.DataAccessContext,
-            env.Engines,
-            env.Usages,
-            env.EngineServiceFactory,
-            env.DtoMapper
-        );
+        CreateEngineHandler handler = new(env.DataAccessContext, env.Engines, env.EngineServiceFactory, env.DtoMapper);
         CreateEngineResponse response = await handler.HandleAsync(
             new CreateEngine(
                 OWNER,
@@ -132,6 +126,188 @@ public class EnginesHandlersTests
         {
             Assert.That(engine.SourceLanguage, Is.EqualTo("es"));
             Assert.That(engine.TargetLanguage, Is.EqualTo("en"));
+            Assert.That(response.Engine.Usage, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task GetEngineUsage_AggregatesBuildsByEngineAndOwner()
+    {
+        var env = new TestEnvironment();
+        await env.CreateEngineWithTextFilesAsync();
+        await env.Engines.InsertAsync(
+            new Engine
+            {
+                Id = "engine2",
+                Owner = OWNER,
+                SourceLanguage = "es",
+                TargetLanguage = "en",
+                Type = "Nmt",
+                Corpora = [],
+            }
+        );
+        await env.Engines.InsertAsync(
+            new Engine
+            {
+                Id = "engine3",
+                Owner = OWNER,
+                SourceLanguage = "es",
+                TargetLanguage = "en",
+                Type = "Nmt",
+                Corpora = [],
+            }
+        );
+        await env.Engines.InsertAsync(
+            new Engine
+            {
+                Id = "engine4",
+                Owner = "other",
+                SourceLanguage = "es",
+                TargetLanguage = "en",
+                Type = "Nmt",
+                Corpora = [],
+            }
+        );
+        await env.Engines.InsertAsync(
+            new Engine
+            {
+                Id = "engine5",
+                Owner = OWNER,
+                SourceLanguage = "es",
+                TargetLanguage = "en",
+                Type = "Nmt",
+                Corpora = [],
+            }
+        );
+        await env.Engines.InsertAsync(
+            new Engine
+            {
+                Id = "engine6",
+                Owner = OWNER,
+                SourceLanguage = "es",
+                TargetLanguage = "en",
+                Type = "Nmt",
+                Corpora = [],
+            }
+        );
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                EngineRef = "engine1",
+                Owner = OWNER,
+                ExecutionData = new()
+                {
+                    Usage = new()
+                    {
+                        TotalCostCredits = 1.2m,
+                        TotalInputTokens = 10,
+                        TotalOutputTokens = 20,
+                    },
+                },
+            }
+        );
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                EngineRef = "engine1",
+                Owner = OWNER,
+                ExecutionData = new()
+                {
+                    Usage = new()
+                    {
+                        TotalCostCredits = 0.3m,
+                        TotalInputTokens = 3,
+                        TotalOutputTokens = 4,
+                    },
+                },
+            }
+        );
+        await env.Builds.InsertAsync(new Build { EngineRef = "engine1", Owner = OWNER });
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                EngineRef = "engine3",
+                Owner = OWNER,
+                ExecutionData = null!,
+            }
+        );
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                EngineRef = "engine6",
+                Owner = OWNER,
+                ExecutionData = new() { Usage = new() },
+            }
+        );
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                EngineRef = "engine2",
+                Owner = OWNER,
+                ExecutionData = new()
+                {
+                    Usage = new()
+                    {
+                        TotalCostCredits = 2m,
+                        TotalInputTokens = 30,
+                        TotalOutputTokens = 40,
+                    },
+                },
+            }
+        );
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                EngineRef = "engine1",
+                Owner = "other",
+                ExecutionData = new()
+                {
+                    Usage = new()
+                    {
+                        TotalCostCredits = 50,
+                        TotalInputTokens = 50,
+                        TotalOutputTokens = 50,
+                    },
+                },
+            }
+        );
+
+        var getHandler = new GetEngineHandler(env.Engines, env.Builds, env.DtoMapper);
+        var listHandler = new GetAllEnginesHandler(env.Engines, env.Builds, env.DtoMapper);
+        TranslationEngineDto engine = (await getHandler.HandleAsync(new(OWNER, "engine1"), default)).Engine;
+        TranslationEngineDto emptyEngine = (await getHandler.HandleAsync(new(OWNER, "engine3"), default)).Engine;
+        TranslationEngineDto[] all = (await listHandler.HandleAsync(new(OWNER), default)).Engines.ToArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                engine.Usage,
+                Is.EqualTo(
+                    new BuildUsageDto
+                    {
+                        TotalCostCredits = 1.5m,
+                        TotalInputTokens = 13,
+                        TotalOutputTokens = 24,
+                    }
+                )
+            );
+            Assert.That(emptyEngine.Usage, Is.Null);
+            Assert.That(all, Has.Length.EqualTo(5));
+            Assert.That(all.Single(item => item.Id == "engine1").Usage, Is.EqualTo(engine.Usage));
+            Assert.That(
+                all.Single(item => item.Id == "engine2").Usage,
+                Is.EqualTo(
+                    new BuildUsageDto
+                    {
+                        TotalCostCredits = 2m,
+                        TotalInputTokens = 30,
+                        TotalOutputTokens = 40,
+                    }
+                )
+            );
+            Assert.That(all.Single(item => item.Id == "engine3").Usage, Is.Null);
+            Assert.That(all.Single(item => item.Id == "engine5").Usage, Is.Null);
+            Assert.That(all.Single(item => item.Id == "engine6").Usage, Is.EqualTo(new BuildUsageDto()));
         }
     }
 
@@ -237,6 +413,167 @@ public class EnginesHandlersTests
                 null,
                 Arg.Any<CancellationToken>()
             );
+    }
+
+    [Test]
+    public async Task StartBuild_PostEditModelOption()
+    {
+        var env = new TestEnvironment();
+        string engineId = (await env.CreateEngineWithTextFilesAsync()).Id;
+        StartBuildHandler handler = new(
+            env.DataAccessContext,
+            env.Engines,
+            env.Builds,
+            env.ContractMapper,
+            env.EngineServiceFactory,
+            Substitute.For<ILogger<StartBuildHandler>>(),
+            env.DtoMapper,
+            new ObjectIdGenerator(),
+            Substitute.For<IConfiguration>()
+        );
+        using var options = System.Text.Json.JsonDocument.Parse("{\"post_edit_model\":\"openai/model\"}");
+        StartBuildResponse response = await handler.HandleAsync(
+            new StartBuild(
+                OWNER,
+                engineId,
+                new TranslationBuildConfigDto
+                {
+                    Options = options.RootElement,
+                    PostEditingOptions =
+                    [
+                        new PostEditingOptionConfigDto { Type = "general-review", Model = "openai/enhancement-model" },
+                    ],
+                }
+            )
+        );
+
+        Build? build = await env.Builds.GetAsync(response.Build.Id);
+        Assert.That(build?.Options?["post_edit_model"], Is.EqualTo("openai/model"));
+        await env
+            .TranslationEngineService.Received()
+            .StartBuildAsync(
+                engineId,
+                response.Build.Id,
+                Arg.Any<IReadOnlyList<ParallelCorpusContract>>(),
+                "{\"post_edit_model\":\"openai/model\"}",
+                null,
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [TestCase("general-review", null, "openai/gpt-6.1-terra")]
+    [TestCase("general-review", "openai/gpt-example", "openai/gpt-example")]
+    public async Task StartBuild_GeneralReview(string type, string? model, string expectedModel)
+    {
+        var env = new TestEnvironment();
+        string engineId = (await env.CreateEngineWithTextFilesAsync()).Id;
+        StartBuildHandler handler = new(
+            env.DataAccessContext,
+            env.Engines,
+            env.Builds,
+            env.ContractMapper,
+            env.EngineServiceFactory,
+            Substitute.For<ILogger<StartBuildHandler>>(),
+            env.DtoMapper,
+            new ObjectIdGenerator(),
+            Substitute.For<IConfiguration>()
+        );
+        StartBuildResponse response = await handler.HandleAsync(
+            new StartBuild(
+                OWNER,
+                engineId,
+                new TranslationBuildConfigDto
+                {
+                    PostEditingOptions = [new PostEditingOptionConfigDto { Type = type, Model = model }],
+                }
+            )
+        );
+
+        Build build = (await env.Builds.GetAsync(response.Build.Id))!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(build.Options!["post_edit_model"], Is.EqualTo(expectedModel));
+            Assert.That(build.PostEditingOptions, Has.Count.EqualTo(1));
+            Assert.That(build.PostEditingOptions![0].Type, Is.EqualTo("general-review"));
+            Assert.That(response.Build.PostEditingOptions, Has.Count.EqualTo(1));
+            Assert.That(response.Build.PostEditingOptions![0].Type, Is.EqualTo("general-review"));
+            Assert.That(response.Build.PostEditingOptions[0].Model, Is.EqualTo(model));
+        });
+        await env
+            .TranslationEngineService.Received()
+            .StartBuildAsync(
+                engineId,
+                response.Build.Id,
+                Arg.Any<IReadOnlyList<ParallelCorpusContract>>(),
+                Arg.Is<string>(value => value.Contains(expectedModel)),
+                null,
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [TestCase("unknown", false)]
+    [TestCase("general-review", true)]
+    public async Task StartBuild_RejectsUnsupportedPostEditingOptions(string type, bool multiple)
+    {
+        var env = new TestEnvironment();
+        string engineId = (await env.CreateEngineWithTextFilesAsync()).Id;
+        StartBuildHandler handler = new(
+            env.DataAccessContext,
+            env.Engines,
+            env.Builds,
+            env.ContractMapper,
+            env.EngineServiceFactory,
+            Substitute.For<ILogger<StartBuildHandler>>(),
+            env.DtoMapper,
+            new ObjectIdGenerator(),
+            Substitute.For<IConfiguration>()
+        );
+        PostEditingOptionConfigDto option = new() { Type = type };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            handler.HandleAsync(
+                new StartBuild(
+                    OWNER,
+                    engineId,
+                    new TranslationBuildConfigDto { PostEditingOptions = multiple ? [option, option] : [option] }
+                )
+            )
+        );
+    }
+
+    [TestCase("google/gemini")]
+    [TestCase("openai/")]
+    public async Task StartBuild_RejectsInvalidPostEditModel(string model)
+    {
+        var env = new TestEnvironment();
+        string engineId = (await env.CreateEngineWithTextFilesAsync()).Id;
+        StartBuildHandler handler = new(
+            env.DataAccessContext,
+            env.Engines,
+            env.Builds,
+            env.ContractMapper,
+            env.EngineServiceFactory,
+            Substitute.For<ILogger<StartBuildHandler>>(),
+            env.DtoMapper,
+            new ObjectIdGenerator(),
+            Substitute.For<IConfiguration>()
+        );
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            handler.HandleAsync(
+                new StartBuild(
+                    OWNER,
+                    engineId,
+                    new TranslationBuildConfigDto
+                    {
+                        PostEditingOptions =
+                        [
+                            new PostEditingOptionConfigDto { Type = "general-review", Model = model },
+                        ],
+                    }
+                )
+            )
+        );
     }
 
     [Test]
@@ -2354,6 +2691,7 @@ public class EnginesHandlersTests
         await env.Engines.UpdateAsync(e => e.Id == engineId, u => u.Inc(e => e.ModelRevision));
         GetPretranslationsByTextIdHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetPretranslationsByTextIdHandler>>()
         );
@@ -2369,12 +2707,59 @@ public class EnginesHandlersTests
     }
 
     [Test]
+    public async Task GetPretranslationsByTextId_UsesPostEditedTranslationWhenBuildEnablesPostEdit()
+    {
+        var env = new TestEnvironment();
+        string engineId = (await env.CreateParallelCorpusEngineWithParatextProjectAsync()).Id;
+        await env.Engines.UpdateAsync(e => e.Id == engineId, u => u.Inc(e => e.ModelRevision));
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                Id = "post-edit-build",
+                EngineRef = engineId,
+                Owner = OWNER,
+                DateFinished = DateTime.UtcNow,
+                State = JobState.Completed,
+                PostEditingOptions = [new PostEditingOption { Type = "general-review", Model = "openai/model" }],
+            }
+        );
+        await env.Pretranslations.InsertAsync(
+            new Pretranslation
+            {
+                Id = "post-edit-pretranslation",
+                EngineRef = engineId,
+                ModelRevision = 1,
+                CorpusRef = "parallel-corpus1",
+                TextId = "MAT",
+                SourceRefs = [],
+                TargetRefs = [],
+                Translation = "draft",
+                PostEditedTranslation = "polished",
+            }
+        );
+        GetPretranslationsByTextIdHandler handler = new(
+            env.Engines,
+            env.Builds,
+            env.Pretranslations,
+            Substitute.For<ILogger<GetPretranslationsByTextIdHandler>>()
+        );
+
+        GetPretranslationsByTextIdResponse response = await handler.HandleAsync(
+            new(OWNER, engineId, "parallel-corpus1", "MAT")
+        );
+
+        Assert.That(response.Pretranslations!.Single().Translation, Is.EqualTo("polished"));
+        Assert.That((await env.Pretranslations.GetAsync("post-edit-pretranslation"))!.Translation, Is.EqualTo("draft"));
+    }
+
+    [Test]
     public async Task GetPretranslationsByTextId_EngineNotBuild()
     {
         var env = new TestEnvironment();
         string engineId = (await env.CreateParallelCorpusEngineWithParatextProjectAsync()).Id;
         GetPretranslationsByTextIdHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetPretranslationsByTextIdHandler>>()
         );
@@ -2397,6 +2782,7 @@ public class EnginesHandlersTests
         await env.Engines.UpdateAsync(e => e.Id == engineId, u => u.Inc(e => e.ModelRevision));
         GetPretranslationsByTextIdHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetPretranslationsByTextIdHandler>>()
         );
@@ -2411,6 +2797,36 @@ public class EnginesHandlersTests
         }
     }
 
+    [TestCase(JobState.Canceled)]
+    [TestCase(JobState.Faulted)]
+    public async Task GetMostRecentCompletedBuild_IgnoresUnsuccessfulBuilds(JobState unsuccessfulState)
+    {
+        var env = new TestEnvironment();
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                Id = "unsuccessful",
+                EngineRef = "engine1",
+                Owner = OWNER,
+                State = unsuccessfulState,
+                DateFinished = DateTime.UnixEpoch.AddDays(2),
+            }
+        );
+        Assert.That(await env.Builds.GetMostRecentCompletedBuildAsync("engine1"), Is.Null);
+
+        await env.Builds.InsertAsync(
+            new Build
+            {
+                Id = "completed",
+                EngineRef = "engine1",
+                Owner = OWNER,
+                State = JobState.Completed,
+                DateFinished = DateTime.UnixEpoch.AddDays(1),
+            }
+        );
+        Assert.That((await env.Builds.GetMostRecentCompletedBuildAsync("engine1"))?.Id, Is.EqualTo("completed"));
+    }
+
     [Test]
     public async Task GetAllPretranslations()
     {
@@ -2419,6 +2835,7 @@ public class EnginesHandlersTests
         await env.Engines.UpdateAsync(e => e.Id == engineId, u => u.Inc(e => e.ModelRevision));
         GetAllPretranslationsHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetAllPretranslationsHandler>>()
         );
@@ -2440,6 +2857,7 @@ public class EnginesHandlersTests
         string engineId = (await env.CreateParallelCorpusEngineWithParatextProjectAsync()).Id;
         GetAllPretranslationsHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetAllPretranslationsHandler>>()
         );
@@ -2462,6 +2880,7 @@ public class EnginesHandlersTests
         await env.Engines.UpdateAsync(e => e.Id == engineId, u => u.Inc(e => e.ModelRevision));
         GetAllPretranslationsHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetAllPretranslationsHandler>>()
         );
@@ -2484,6 +2903,7 @@ public class EnginesHandlersTests
         await env.Engines.UpdateAsync(e => e.Id == engineId, u => u.Inc(e => e.ModelRevision));
         GetCorpusPretranslationsByTextIdHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetCorpusPretranslationsByTextIdHandler>>()
         );
@@ -2505,6 +2925,7 @@ public class EnginesHandlersTests
         string engineId = (await env.CreateParallelCorpusEngineWithParatextProjectAsync()).Id;
         GetCorpusPretranslationsByTextIdHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetCorpusPretranslationsByTextIdHandler>>()
         );
@@ -2527,6 +2948,7 @@ public class EnginesHandlersTests
         await env.Engines.UpdateAsync(e => e.Id == engineId, u => u.Inc(e => e.ModelRevision));
         GetCorpusPretranslationsByTextIdHandler handler = new(
             env.Engines,
+            env.Builds,
             env.Pretranslations,
             Substitute.For<ILogger<GetCorpusPretranslationsByTextIdHandler>>()
         );
@@ -2890,7 +3312,6 @@ public class EnginesHandlersTests
 
             Pretranslations = new MemoryRepository<Pretranslation>();
             Builds = new MemoryRepository<Build>();
-            Usages = new MemoryRepository<Usage>();
             var parallelCorpusService = Substitute.For<IParallelCorpusService>();
             parallelCorpusService
                 .GetChapters(Arg.Any<IReadOnlyList<ParallelCorpusContract>>(), Arg.Any<string>(), Arg.Any<string>())
@@ -2914,7 +3335,6 @@ public class EnginesHandlersTests
         public IRepository<Engine> Engines { get; }
         public IRepository<Build> Builds { get; }
         public IRepository<Pretranslation> Pretranslations { get; }
-        public IRepository<Usage> Usages { get; }
         public ITranslationEngineService TranslationEngineService { get; }
         public IOptionsMonitor<ApiOptions> ApiOptions { get; }
         public ContractMapper ContractMapper { get; }

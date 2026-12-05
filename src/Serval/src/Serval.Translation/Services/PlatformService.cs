@@ -300,6 +300,39 @@ public class PlatformService(
         );
     }
 
+    public async Task UpdateLlmBuildMetricsAsync(
+        string engineId,
+        string buildId,
+        LlmBuildMetricsContract metrics,
+        CancellationToken cancellationToken = default
+    )
+    {
+        BuildUsage? usage =
+            metrics.Llm is null && metrics.PostEditLlm is null
+                ? null
+                : new BuildUsage
+                {
+                    TotalCostCredits =
+                        (decimal)(metrics.Llm?.ReportedCostUsd ?? 0)
+                        + (decimal)(metrics.PostEditLlm?.ReportedCostUsd ?? 0),
+                    TotalInputTokens = checked(
+                        (int)((metrics.Llm?.PromptTokens ?? 0) + (metrics.PostEditLlm?.PromptTokens ?? 0))
+                    ),
+                    TotalOutputTokens = checked(
+                        (int)((metrics.Llm?.CompletionTokens ?? 0) + (metrics.PostEditLlm?.CompletionTokens ?? 0))
+                    ),
+                };
+        await _builds.UpdateAsync(
+            b => b.Id == buildId && b.EngineRef == engineId,
+            u =>
+            {
+                if (usage is not null)
+                    u.Set(b => b.ExecutionData.Usage, usage);
+            },
+            cancellationToken: cancellationToken
+        );
+    }
+
     public async Task UpdateBuildExecutionDataAsync(
         string engineId,
         string buildId,
@@ -384,7 +417,7 @@ public class PlatformService(
         if (engine is null)
             throw new EntityNotFoundException($"Could not find the Engine '{engineId}'.");
         int nextModelRevision = engine.ModelRevision + 1;
-
+        Build? build = await _builds.GetAsync(b => b.Id == buildId, cancellationToken);
         var batch = new List<Pretranslation>();
         double logConfidenceTotal = 0.0;
         int confidenceCount = 0;
@@ -408,6 +441,7 @@ public class PlatformService(
                     SourceRefs = [.. item.SourceRefs],
                     TargetRefs = [.. item.TargetRefs],
                     Translation = item.Translation,
+                    PostEditedTranslation = item.PostEditedTranslation,
                     SourceTokens = item.SourceTokens,
                     TranslationTokens = item.TranslationTokens,
                     Alignment = item
@@ -466,7 +500,7 @@ public class PlatformService(
         if (batch.Count > 0)
             await _pretranslations.InsertAllAsync(batch, CancellationToken.None);
 
-        string? model = (await _builds.GetAsync(b => b.Id == buildId, cancellationToken))?.Model;
+        string? model = build?.Model;
 
         List<Diagnostic> badBookConfidences = logConfidenceTotalPerBook
             .Select(kvp =>

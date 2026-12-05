@@ -1,6 +1,6 @@
-namespace Serval.Translation.Models;
+namespace Serval.Translation.Dtos;
 
-public record Enhancement
+public record PostEditingOptionDto
 {
     public required string Type { get; init; }
     public string? Model { get; init; }
