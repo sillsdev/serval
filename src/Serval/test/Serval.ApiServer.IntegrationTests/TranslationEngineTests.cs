@@ -2197,6 +2197,7 @@ public class TranslationEngineTests
                 Id = BUILD1_ID,
                 EngineRef = ECHO_ENGINE1_ID,
                 Owner = "client1",
+                State = Serval.Shared.Contracts.JobState.Completed,
                 Revision = 1,
                 DateFinished = DateTime.UnixEpoch,
             }
@@ -2286,6 +2287,7 @@ public class TranslationEngineTests
                 Id = BUILD1_ID,
                 EngineRef = ECHO_ENGINE1_ID,
                 Owner = "client1",
+                State = Serval.Shared.Contracts.JobState.Completed,
                 Revision = 1,
                 DateFinished = DateTime.UnixEpoch,
             }
