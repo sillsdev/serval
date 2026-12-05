@@ -84,7 +84,9 @@ public class StartBuildHandler(
                 {
                     if (postEditingOptions.Count != 1 || postEditingOptions[0].Type != "general-review")
                     {
-                        throw new InvalidOperationException("Only one general-review post-editing option is supported.");
+                        throw new InvalidOperationException(
+                            "Only one general-review post-editing option is supported."
+                        );
                     }
                     options ??= [];
                     options["post_edit_model"] =
