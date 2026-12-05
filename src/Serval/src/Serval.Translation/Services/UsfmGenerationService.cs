@@ -358,9 +358,10 @@ public class UsfmGenerationService(
         [
             .. Map(pretranslation.TargetRefs ?? [], targetVersification).Select(r => isSource ? r : r.ToRelaxed()),
         ];
-        string translation = usePostEditedTranslation && !string.IsNullOrEmpty(pretranslation.PostEditedTranslation)
-            ? pretranslation.PostEditedTranslation
-            : pretranslation.Translation;
+        string translation =
+            usePostEditedTranslation && !string.IsNullOrEmpty(pretranslation.PostEditedTranslation)
+                ? pretranslation.PostEditedTranslation
+                : pretranslation.Translation;
         return new UpdateUsfmRow(refs, translation, metadata);
     }
 
