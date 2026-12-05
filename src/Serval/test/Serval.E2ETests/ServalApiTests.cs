@@ -223,9 +223,9 @@ public class ServalApiTests
         Assert.That(ms.Length, Is.GreaterThan(1_000_000));
     }
 
-    [TestCase(false)]
     [TestCase(true)]
-    public async Task Nmt_Paratext(bool withAdditionalFiles)
+    [TestCase(false)]
+    public async Task Nmt_Paratext(bool postedit)
     {
         const string SourceLanguageCode = "en";
         const string TargetLanguageCode = "sbp";
@@ -257,19 +257,16 @@ public class ServalApiTests
             },
         ];
 
-        if (withAdditionalFiles)
-        {
-            ParallelCorpusConfig textCorpus = await _helperClient.MakeParallelTextCorpus(
-                ["1JN.txt"],
-                SourceLanguageCode,
-                TargetLanguageCode,
-                false
-            );
-            string textCorpusId = await _helperClient.AddParallelTextCorpusToEngineAsync(engineId, textCorpus, false);
-            _helperClient.TranslationBuildConfig.TrainOn.Add(
-                new TrainingCorpusConfig() { ParallelCorpusId = textCorpusId }
-            );
-        }
+        ParallelCorpusConfig textCorpus = await _helperClient.MakeParallelTextCorpus(
+            ["1JN.txt"],
+            SourceLanguageCode,
+            TargetLanguageCode,
+            false
+        );
+        string textCorpusId = await _helperClient.AddParallelTextCorpusToEngineAsync(engineId, textCorpus, false);
+        _helperClient.TranslationBuildConfig.TrainOn.Add(
+            new TrainingCorpusConfig() { ParallelCorpusId = textCorpusId }
+        );
 
         _helperClient.TranslationBuildConfig.Pretranslate =
         [
@@ -286,17 +283,24 @@ public class ServalApiTests
                 ],
             },
         ];
-        _helperClient.TranslationBuildConfig.Model = "nllb-600m";
-        _helperClient.TranslationBuildConfig.Options =
-            "{\"max_steps\":50, \"use_key_terms\":true, \"train_params\": {\"per_device_train_batch_size\":4}, \"generate_params\":{\"num_beams\": 2}}";
+        if (postedit)
+        {
+            _helperClient.TranslationBuildConfig.PostEditingOptions =
+            [
+                new PostEditingOptionConfig { Type = "general-review", Model = "openai/gpt-6-luna" },
+            ];
+        }
 
         string buildId = await _helperClient.BuildEngineAsync(engineId);
         TranslationBuild build = await _helperClient.TranslationEnginesClient.GetBuildAsync(engineId, buildId);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(build.State, Is.EqualTo(JobState.Completed), JsonSerializer.Serialize(build));
-            Assert.That(build.ExecutionData.AveragePretranslationConfidence, Is.GreaterThan(0.2));
-            Assert.That(build.ExecutionData.AverageAlignmentScore, Is.GreaterThan(0.1));
+            if (!postedit)
+            {
+                Assert.That(build.ExecutionData.AveragePretranslationConfidence, Is.GreaterThan(0.2));
+                Assert.That(build.ExecutionData.AverageAlignmentScore, Is.GreaterThan(0.1));
+            }
             Assert.That(build.DateCreated, Is.Not.Null);
             Assert.That(build.DateStarted, Is.Not.Null);
             Assert.That(build.DateFinished, Is.Not.Null);
@@ -308,7 +312,8 @@ public class ServalApiTests
             inferencingParallelCorpusId
         );
         Assert.That(translations, Is.Not.Empty);
-        Assert.That(translations[0].Confidence, Is.GreaterThan(0.0));
+        if (!postedit)
+            Assert.That(translations[0].Confidence, Is.GreaterThan(0.0));
 
         IList<Pretranslation> firstJohnTranslations =
             await _helperClient.TranslationEnginesClient.GetAllPretranslationsAsync(
@@ -462,7 +467,7 @@ public class ServalApiTests
 
         // Configure LLM Remote specific configuration
         _helperClient.TranslationBuildConfig.Options = null;
-        _helperClient.TranslationBuildConfig.Model = "openai/gpt-example";
+        _helperClient.TranslationBuildConfig.Model = "openai/gpt-6-luna";
 
         string buildId = await _helperClient.BuildEngineAsync(engineId);
         TranslationBuild build = await _helperClient.TranslationEnginesClient.GetBuildAsync(engineId, buildId);

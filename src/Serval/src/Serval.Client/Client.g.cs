@@ -11543,8 +11543,8 @@ namespace Serval.Client
         [Newtonsoft.Json.JsonProperty("engineType", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string? EngineType { get; set; } = default!;
 
-        [Newtonsoft.Json.JsonProperty("enhancements", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.Collections.Generic.IList<Enhancement>? Enhancements { get; set; } = default!;
+        [Newtonsoft.Json.JsonProperty("postEditingOptions", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.IList<PostEditingOption>? PostEditingOptions { get; set; } = default!;
 
     }
 
@@ -11788,7 +11788,7 @@ namespace Serval.Client
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class Enhancement
+    public partial class PostEditingOption
     {
 
         [Newtonsoft.Json.JsonProperty("type", Required = Newtonsoft.Json.Required.Always)]
@@ -12118,8 +12118,8 @@ namespace Serval.Client
         [Newtonsoft.Json.JsonProperty("model", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string? Model { get; set; } = default!;
 
-        [Newtonsoft.Json.JsonProperty("enhancements", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.Collections.Generic.IList<EnhancementConfig>? Enhancements { get; set; } = default!;
+        [Newtonsoft.Json.JsonProperty("postEditingOptions", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.IList<PostEditingOptionConfig>? PostEditingOptions { get; set; } = default!;
 
     }
 
@@ -12191,7 +12191,7 @@ namespace Serval.Client
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class EnhancementConfig
+    public partial class PostEditingOptionConfig
     {
 
         [Newtonsoft.Json.JsonProperty("type", Required = Newtonsoft.Json.Required.Always)]

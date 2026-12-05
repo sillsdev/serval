@@ -439,7 +439,10 @@ public class EnginesHandlersTests
                 new TranslationBuildConfigDto
                 {
                     Options = options.RootElement,
-                    Enhancements = [new EnhancementConfigDto { Type = "polish", Model = "openai/enhancement-model" }],
+                    PostEditingOptions =
+                    [
+                        new PostEditingOptionConfigDto { Type = "general-review", Model = "openai/enhancement-model" },
+                    ],
                 }
             )
         );
@@ -458,9 +461,9 @@ public class EnginesHandlersTests
             );
     }
 
-    [TestCase(null, "openai/gpt-6.1-terra")]
-    [TestCase("openai/gpt-example", "openai/gpt-example")]
-    public async Task StartBuild_PolishEnhancement(string? model, string expectedModel)
+    [TestCase("general-review", null, "openai/gpt-6.1-terra")]
+    [TestCase("general-review", "openai/gpt-example", "openai/gpt-example")]
+    public async Task StartBuild_GeneralReview(string type, string? model, string expectedModel)
     {
         var env = new TestEnvironment();
         string engineId = (await env.CreateEngineWithTextFilesAsync()).Id;
@@ -481,15 +484,21 @@ public class EnginesHandlersTests
                 engineId,
                 new TranslationBuildConfigDto
                 {
-                    Enhancements = [new EnhancementConfigDto { Type = "polish", Model = model }],
+                    PostEditingOptions = [new PostEditingOptionConfigDto { Type = type, Model = model }],
                 }
             )
         );
 
-        Assert.That(
-            (await env.Builds.GetAsync(response.Build.Id))!.Options!["post_edit_model"],
-            Is.EqualTo(expectedModel)
-        );
+        Build build = (await env.Builds.GetAsync(response.Build.Id))!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(build.Options!["post_edit_model"], Is.EqualTo(expectedModel));
+            Assert.That(build.PostEditingOptions, Has.Count.EqualTo(1));
+            Assert.That(build.PostEditingOptions![0].Type, Is.EqualTo("general-review"));
+            Assert.That(response.Build.PostEditingOptions, Has.Count.EqualTo(1));
+            Assert.That(response.Build.PostEditingOptions![0].Type, Is.EqualTo("general-review"));
+            Assert.That(response.Build.PostEditingOptions[0].Model, Is.EqualTo(model));
+        });
         await env
             .TranslationEngineService.Received()
             .StartBuildAsync(
@@ -500,6 +509,36 @@ public class EnginesHandlersTests
                 null,
                 Arg.Any<CancellationToken>()
             );
+    }
+
+    [TestCase("unknown", false)]
+    [TestCase("general-review", true)]
+    public async Task StartBuild_RejectsUnsupportedPostEditingOptions(string type, bool multiple)
+    {
+        var env = new TestEnvironment();
+        string engineId = (await env.CreateEngineWithTextFilesAsync()).Id;
+        StartBuildHandler handler = new(
+            env.DataAccessContext,
+            env.Engines,
+            env.Builds,
+            env.ContractMapper,
+            env.EngineServiceFactory,
+            Substitute.For<ILogger<StartBuildHandler>>(),
+            env.DtoMapper,
+            new ObjectIdGenerator(),
+            Substitute.For<IConfiguration>()
+        );
+        PostEditingOptionConfigDto option = new() { Type = type };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            handler.HandleAsync(
+                new StartBuild(
+                    OWNER,
+                    engineId,
+                    new TranslationBuildConfigDto { PostEditingOptions = multiple ? [option, option] : [option] }
+                )
+            )
+        );
     }
 
     [TestCase("google/gemini")]
@@ -527,7 +566,10 @@ public class EnginesHandlersTests
                     engineId,
                     new TranslationBuildConfigDto
                     {
-                        Enhancements = [new EnhancementConfigDto { Type = "polish", Model = model }],
+                        PostEditingOptions =
+                        [
+                            new PostEditingOptionConfigDto { Type = "general-review", Model = model },
+                        ],
                     }
                 )
             )
@@ -2678,7 +2720,7 @@ public class EnginesHandlersTests
                 Owner = OWNER,
                 DateFinished = DateTime.UtcNow,
                 State = JobState.Completed,
-                Options = new Dictionary<string, object> { ["post_edit_model"] = "openai/model" },
+                PostEditingOptions = [new PostEditingOption { Type = "general-review", Model = "openai/model" }],
             }
         );
         await env.Pretranslations.InsertAsync(

@@ -69,7 +69,7 @@ public class DtoMapper(IUrlService urlService)
             TargetQuoteConvention = targetQuoteConvention,
             CanDenormalizeQuotes = targetQuoteConvention != "",
             EngineType = source.EngineType?.ToKebabCase(),
-            Enhancements = source.Enhancements?.Select(Map).ToList(),
+            PostEditingOptions = source.PostEditingOptions?.Select(Map).ToList(),
         };
     }
 
@@ -149,7 +149,7 @@ public class DtoMapper(IUrlService urlService)
     }
 
     internal static bool UsesPostEdit(Build? build) =>
-        build?.Enhancements?.Any(enhancement => enhancement.Type == "polish") == true
+        build?.PostEditingOptions?.Any(option => option.Type == "general-review") == true
         || (
             build?.Options?.TryGetValue("post_edit_model", out object? model) == true && model is string { Length: > 0 }
         );
@@ -269,7 +269,8 @@ public class DtoMapper(IUrlService urlService)
         };
     }
 
-    private static EnhancementDto Map(Enhancement source) => new() { Type = source.Type, Model = source.Model };
+    private static PostEditingOptionDto Map(PostEditingOption source) =>
+        new() { Type = source.Type, Model = source.Model };
 
     private static BuildUsageDto? Map(BuildUsage? source) =>
         source == null

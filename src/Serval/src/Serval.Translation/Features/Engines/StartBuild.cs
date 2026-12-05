@@ -13,7 +13,7 @@ public record TranslationBuildConfigDto
     /// </example>
     public object? Options { get; init; }
     public string? Model { get; init; }
-    public IReadOnlyList<EnhancementConfigDto>? Enhancements { get; init; }
+    public IReadOnlyList<PostEditingOptionConfigDto>? PostEditingOptions { get; init; }
 }
 
 public record PretranslateCorpusConfigDto
@@ -31,7 +31,7 @@ public record PretranslateCorpusConfigDto
     public IReadOnlyList<ParallelCorpusFilterConfigDto>? SourceFilters { get; init; }
 }
 
-public record EnhancementConfigDto
+public record PostEditingOptionConfigDto
 {
     public required string Type { get; init; }
     public string? Model { get; init; }
@@ -79,14 +79,17 @@ public class StartBuildHandler(
                 }
 
                 Dictionary<string, object>? options = MapOptions(request.BuildConfig.Options);
-                if (request.BuildConfig.Enhancements is { Count: > 0 } enhancements)
+                IReadOnlyList<PostEditingOptionConfigDto>? postEditingOptions = request.BuildConfig.PostEditingOptions;
+                if (postEditingOptions is { Count: > 0 })
                 {
-                    if (enhancements.Count != 1 || enhancements[0].Type != "polish")
-                        throw new InvalidOperationException("Only one polish enhancement is supported.");
+                    if (postEditingOptions.Count != 1 || postEditingOptions[0].Type != "general-review")
+                    {
+                        throw new InvalidOperationException("Only one general-review post-editing option is supported.");
+                    }
                     options ??= [];
                     options["post_edit_model"] =
                         (options.TryGetValue("post_edit_model", out object? configuredModel) ? configuredModel : null)
-                        ?? enhancements[0].Model
+                        ?? postEditingOptions[0].Model
                         ?? "openai/gpt-6.1-terra";
                 }
                 if (
@@ -113,7 +116,7 @@ public class StartBuildHandler(
                     DateCreated = DateTime.UtcNow,
                     EngineType = engine.Type.ToKebabCase(),
                     Model = request.BuildConfig.Model,
-                    Enhancements = request.BuildConfig.Enhancements?.Select(Map).ToList(),
+                    PostEditingOptions = postEditingOptions?.Select(Map).ToList(),
                 };
 
                 IReadOnlyList<ParallelCorpusContract> corpora = contractMapper.Map(build, engine);
@@ -405,7 +408,8 @@ public class StartBuildHandler(
         }
     }
 
-    private static Enhancement Map(EnhancementConfigDto source) => new() { Type = source.Type, Model = source.Model };
+    private static PostEditingOption Map(PostEditingOptionConfigDto source) =>
+        new() { Type = source.Type, Model = source.Model };
 }
 
 public partial class TranslationEnginesController
