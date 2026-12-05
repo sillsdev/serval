@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -13,6 +15,7 @@ namespace Serval.Machine.Shared.Services;
 
 [TestFixture(typeof(TranslationEngine), typeof(TranslationEngineClearMLMonitorService), EngineType.Nmt)]
 [TestFixture(typeof(TranslationEngine), typeof(TranslationEngineClearMLMonitorService), EngineType.SmtTransfer)]
+[TestFixture(typeof(TranslationEngine), typeof(TranslationEngineClearMLMonitorService), EngineType.LlmRemote)]
 [TestFixture(typeof(WordAlignmentEngine), typeof(WordAlignmentEngineClearMLMonitorService), EngineType.Statistical)]
 public class ClearMLMonitorServiceTests<TEngine, TClearMLMonitorService>(EngineType engineType)
     where TEngine : ITrainingEngine, new()
@@ -171,6 +174,182 @@ public class ClearMLMonitorServiceTests<TEngine, TClearMLMonitorService>(EngineT
         };
     }
 
+    [TestCase(ClearMLTaskStatus.InProgress)]
+    [TestCase(ClearMLTaskStatus.Completed)]
+    public async Task MonitorClearMLTasksPerDomain_LlmMetrics_PreservesPrefixesAndMissingValues(
+        ClearMLTaskStatus status
+    )
+    {
+        if (engineType.ToEngineGroup() != EngineGroup.Translation)
+            return;
+
+        TEngine engine = CreateTestEngine(jobState: BuildJobState.Active);
+        SetupBuildingEngines(engine);
+        var values = new Dictionary<string, double>
+        {
+            ["example_corpus_size"] = 23,
+            ["llm_request_count"] = 8,
+            ["llm_prompt_tokens"] = 1200,
+            ["llm_completion_tokens"] = 340,
+            ["llm_reported_cost_usd"] = 0.0123,
+            ["llm_unpriced_request_count"] = 0,
+            ["post_edit_llm_request_count"] = 3,
+            ["post_edit_llm_prompt_tokens"] = 400,
+            ["post_edit_llm_completion_tokens"] = 80,
+            ["post_edit_llm_reported_cost_usd"] = 0.002,
+        };
+        var variants = values.ToDictionary(
+            entry => Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(entry.Key))).ToLowerInvariant(),
+            entry => new ClearMLMetricsEvent { Value = entry.Value }
+        );
+        ClearMLTask task = CreateClearMLTask(
+            engine.CurrentBuild!.JobId,
+            engine.CurrentBuild.BuildId,
+            status,
+            DateTime.UtcNow,
+            lastMetrics: new() { [ClearMLMonitorService<TEngine>.SummaryMetric] = variants }
+        );
+        SetupClearMLTasks(task);
+        _buildJobService
+            .StartBuildJobAsync(
+                BuildJobRunnerType.Local,
+                engine.Type,
+                engine.EngineId,
+                engine.CurrentBuild.BuildId,
+                BuildStage.Postprocess,
+                Arg.Any<object>(),
+                engine.CurrentBuild.Options,
+                engine.CurrentBuild.Model,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
+        using IServiceScope scope = _serviceProvider.CreateScope();
+        await _service.MonitorClearMLTasksPerDomain(scope, CancellationToken.None);
+
+        await _platformService
+            .Received(1)
+            .UpdateLlmBuildMetricsAsync(
+                engine.EngineId,
+                engine.CurrentBuild.BuildId,
+                Arg.Is<Serval.Shared.Contracts.LlmBuildMetricsContract>(metrics =>
+                    metrics.ExampleCorpusSize == 23
+                    && metrics.Llm != null
+                    && metrics.Llm.RequestCount == 8
+                    && metrics.Llm.PromptTokens == 1200
+                    && metrics.Llm.CompletionTokens == 340
+                    && metrics.Llm.ReportedCostUsd == 0.0123
+                    && metrics.Llm.UnpricedRequestCount == 0
+                    && metrics.PostEditLlm != null
+                    && metrics.PostEditLlm.RequestCount == 3
+                    && metrics.PostEditLlm.PromptTokens == 400
+                    && metrics.PostEditLlm.CompletionTokens == 80
+                    && metrics.PostEditLlm.ReportedCostUsd == 0.002
+                    && metrics.PostEditLlm.UnpricedRequestCount == null
+                ),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Test]
+    public async Task MonitorClearMLTasksPerDomain_PostEditOnly_DoesNotInventLlmUsage()
+    {
+        if (engineType != EngineType.Nmt)
+            return;
+
+        TEngine engine = CreateTestEngine(jobState: BuildJobState.Active);
+        SetupBuildingEngines(engine);
+        string variant = Convert
+            .ToHexString(MD5.HashData(Encoding.UTF8.GetBytes("post_edit_llm_request_count")))
+            .ToLowerInvariant();
+        SetupClearMLTasks(
+            CreateClearMLTask(
+                engine.CurrentBuild!.JobId,
+                engine.CurrentBuild.BuildId,
+                ClearMLTaskStatus.InProgress,
+                DateTime.UtcNow,
+                lastMetrics: new()
+                {
+                    [ClearMLMonitorService<TEngine>.SummaryMetric] = new Dictionary<string, ClearMLMetricsEvent>
+                    {
+                        [variant] = new() { Value = 4 },
+                    },
+                }
+            )
+        );
+
+        using IServiceScope scope = _serviceProvider.CreateScope();
+        await _service.MonitorClearMLTasksPerDomain(scope, CancellationToken.None);
+        await _platformService
+            .Received(1)
+            .UpdateLlmBuildMetricsAsync(
+                engine.EngineId,
+                engine.CurrentBuild.BuildId,
+                Arg.Is<Serval.Shared.Contracts.LlmBuildMetricsContract>(metrics =>
+                    metrics.Llm == null && metrics.PostEditLlm != null && metrics.PostEditLlm.RequestCount == 4
+                ),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Test]
+    public async Task MonitorClearMLTasksPerDomain_ExampleCorpusSize_UsedForCompletion()
+    {
+        if (engineType != EngineType.LlmRemote)
+            return;
+
+        TEngine engine = CreateTestEngine(jobState: BuildJobState.Active);
+        SetupBuildingEngines(engine);
+        string variant = Convert
+            .ToHexString(MD5.HashData(Encoding.UTF8.GetBytes("example_corpus_size")))
+            .ToLowerInvariant();
+        SetupClearMLTasks(
+            CreateClearMLTask(
+                engine.CurrentBuild!.JobId,
+                engine.CurrentBuild.BuildId,
+                ClearMLTaskStatus.Completed,
+                DateTime.UtcNow,
+                lastMetrics: new()
+                {
+                    [ClearMLMonitorService<TEngine>.SummaryMetric] = new Dictionary<string, ClearMLMetricsEvent>
+                    {
+                        [variant] = new() { Value = 23 },
+                    },
+                }
+            )
+        );
+        _buildJobService
+            .StartBuildJobAsync(
+                BuildJobRunnerType.Local,
+                engine.Type,
+                engine.EngineId,
+                engine.CurrentBuild.BuildId,
+                BuildStage.Postprocess,
+                Arg.Any<object>(),
+                engine.CurrentBuild.Options,
+                engine.CurrentBuild.Model,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
+        using IServiceScope scope = _serviceProvider.CreateScope();
+        await _service.MonitorClearMLTasksPerDomain(scope, CancellationToken.None);
+
+        await _buildJobService
+            .Received(1)
+            .StartBuildJobAsync(
+                BuildJobRunnerType.Local,
+                engine.Type,
+                engine.EngineId,
+                engine.CurrentBuild.BuildId,
+                BuildStage.Postprocess,
+                Arg.Is<(int, double)>(data => data.Item1 == 23 && data.Item2 == 0),
+                engine.CurrentBuild.Options,
+                engine.CurrentBuild.Model,
+                Arg.Any<CancellationToken>()
+            );
+    }
+
     [Test]
     public async Task MonitorClearMLTasksPerDomain_QueuedStatus_UpdatesQueuePosition()
     {
@@ -200,19 +379,27 @@ public class ClearMLMonitorServiceTests<TEngine, TClearMLMonitorService>(EngineT
         );
     }
 
-    [Test]
-    public async Task MonitorClearMLTasksPerDomain_InProgress_UpdatesProgressCorrectly()
+    [TestCase("50", 0.5)]
+    [TestCase("100", 1.0)]
+    public async Task MonitorClearMLTasksPerDomain_InProgress_UpdatesProgressCorrectly(
+        string reportedProgress,
+        double expectedProgress
+    )
     {
         TEngine engine = CreateTestEngine(jobState: BuildJobState.Active);
         SetupBuildingEngines(engine);
 
-        var runtimeInfo = new Dictionary<string, string> { { "progress", "50" } };
+        var runtimeInfo = new Dictionary<string, string> { { "progress", reportedProgress } };
 
         var hyperParams = new Dictionary<string, IReadOnlyDictionary<string, ClearMLParamsItem>>
         {
             [ClearMLMonitorService<TEngine>.UserProperties] = new Dictionary<string, ClearMLParamsItem>
             {
                 ["message"] = new() { Name = "message", Value = "Training epoch 5/10" },
+                ["post_edit_step"] = new() { Name = "post_edit_step", Value = "2" },
+                ["post_edit_step_count"] = new() { Name = "post_edit_step_count", Value = "4" },
+                ["align_step"] = new() { Name = "align_step", Value = "3" },
+                ["align_step_count"] = new() { Name = "align_step_count", Value = "8" },
             },
         };
 
@@ -232,13 +419,40 @@ public class ClearMLMonitorServiceTests<TEngine, TClearMLMonitorService>(EngineT
         await _service.MonitorClearMLTasksPerDomain(scope, CancellationToken.None);
 
         // Assert
+        await _platformService
+            .DidNotReceive()
+            .UpdateLlmBuildMetricsAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<Serval.Shared.Contracts.LlmBuildMetricsContract>(),
+                Arg.Any<CancellationToken>()
+            );
         await VerifyStatusUpdate(
             buildId: engine.CurrentBuild.BuildId,
             step: 5,
-            percentCompleted: 0.5,
+            percentCompleted: expectedProgress,
             queuePosition: 0,
             message: "Training epoch 5/10"
         );
+        await _platformService
+            .Received(1)
+            .UpdateBuildStatusAsync(
+                engine.CurrentBuild.BuildId,
+                Arg.Any<ProgressStatus>(),
+                Arg.Any<int>(),
+                Arg.Is<IReadOnlyCollection<BuildPhase>>(phases =>
+                    phases.Count == 2
+                    && phases.Any(phase =>
+                        phase.Stage == BuildPhaseStage.PostEdit && phase.Step == 2 && phase.StepCount == 4
+                    )
+                    && phases.Any(phase =>
+                        phase.Stage == BuildPhaseStage.Align && phase.Step == 3 && phase.StepCount == 8
+                    )
+                ),
+                Arg.Any<DateTime?>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Test]

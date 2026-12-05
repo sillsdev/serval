@@ -6,8 +6,9 @@ public class DtoMapper(IUrlService urlService)
 {
     private readonly IUrlService _urlService = urlService;
 
-    public TranslationEngineDto Map(Engine source, Usage? usage)
+    public TranslationEngineDto Map(Engine source, IEnumerable<Build> builds)
     {
+        List<BuildUsage> usage = builds.Select(build => build.ExecutionData?.Usage).OfType<BuildUsage>().ToList();
         return new()
         {
             Id = source.Id,
@@ -22,7 +23,15 @@ public class DtoMapper(IUrlService urlService)
             Confidence = Math.Round(source.Confidence, 8),
             CorpusSize = source.CorpusSize,
             DateCreated = source.DateCreated,
-            Usage = Map(usage),
+            Usage =
+                usage.Count == 0
+                    ? null
+                    : new BuildUsageDto
+                    {
+                        TotalCostCredits = usage.Sum(item => item.TotalCostCredits),
+                        TotalInputTokens = usage.Sum(item => item.TotalInputTokens),
+                        TotalOutputTokens = usage.Sum(item => item.TotalOutputTokens),
+                    },
         };
     }
 
@@ -60,7 +69,7 @@ public class DtoMapper(IUrlService urlService)
             TargetQuoteConvention = targetQuoteConvention,
             CanDenormalizeQuotes = targetQuoteConvention != "",
             EngineType = source.EngineType?.ToKebabCase(),
-            Enhancements = source.Enhancements?.Select(Map).ToList(),
+            PostEditingOptions = source.PostEditingOptions?.Select(Map).ToList(),
         };
     }
 
@@ -124,17 +133,26 @@ public class DtoMapper(IUrlService urlService)
         };
     }
 
-    public static PretranslationDto Map(Pretranslation source)
+    public static PretranslationDto Map(Pretranslation source, bool usePostEditedTranslation = false)
     {
         return new PretranslationDto
         {
             TextId = source.TextId,
             SourceRefs = source.SourceRefs ?? [],
             TargetRefs = source.TargetRefs ?? [],
-            Translation = source.Translation,
+            Translation =
+                usePostEditedTranslation && !string.IsNullOrEmpty(source.PostEditedTranslation)
+                    ? source.PostEditedTranslation
+                    : source.Translation,
             Confidence = source.Confidence ?? -1.0,
         };
     }
+
+    internal static bool UsesPostEdit(Build? build) =>
+        build?.PostEditingOptions?.Any(option => option.Type == "general-review") == true
+        || (
+            build?.Options?.TryGetValue("post_edit_model", out object? model) == true && model is string { Length: > 0 }
+        );
 
     private PretranslateCorpusDto Map(string engineId, PretranslateCorpus source) =>
         new()
@@ -251,7 +269,8 @@ public class DtoMapper(IUrlService urlService)
         };
     }
 
-    private static EnhancementDto Map(Enhancement source) => new() { Type = source.Type, Model = source.Model };
+    private static PostEditingOptionDto Map(PostEditingOption source) =>
+        new() { Type = source.Type, Model = source.Model };
 
     private static BuildUsageDto? Map(BuildUsage? source) =>
         source == null
@@ -262,11 +281,6 @@ public class DtoMapper(IUrlService urlService)
                 TotalInputTokens = source.TotalInputTokens,
                 TotalOutputTokens = source.TotalOutputTokens,
             };
-
-    private static UsageDto? Map(Usage? source) =>
-        source == null
-            ? null
-            : new() { TotalCostCredits = source.TotalCostCredits, CostLimitCredits = source.CostLimitCredits };
 }
 
 #pragma warning restore CS0612 // Type or member is obsolete

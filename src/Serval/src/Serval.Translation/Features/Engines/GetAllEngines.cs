@@ -4,15 +4,17 @@ public record GetAllEngines(string Owner) : IRequest<GetAllEnginesResponse>;
 
 public record GetAllEnginesResponse(IEnumerable<TranslationEngineDto> Engines);
 
-public class GetAllEnginesHandler(IRepository<Engine> engines, IRepository<Usage> usages, DtoMapper mapper)
+public class GetAllEnginesHandler(IRepository<Engine> engines, IRepository<Build> builds, DtoMapper mapper)
     : IRequestHandler<GetAllEngines, GetAllEnginesResponse>
 {
     public async Task<GetAllEnginesResponse> HandleAsync(GetAllEngines request, CancellationToken cancellationToken)
     {
-        Usage? usage = await usages.GetAsync(u => u.Owner == request.Owner, cancellationToken);
+        ILookup<string, Build> buildsByEngine = (
+            await builds.GetAllAsync(build => build.Owner == request.Owner, cancellationToken)
+        ).ToLookup(build => build.EngineRef);
         IEnumerable<TranslationEngineDto> dtos = (
             await engines.GetAllAsync(e => e.Owner == request.Owner, cancellationToken)
-        ).Select(engine => mapper.Map(engine, usage));
+        ).Select(engine => mapper.Map(engine, buildsByEngine[engine.Id]));
         return new(dtos);
     }
 }

@@ -14,6 +14,7 @@ public class ClearMLBuildJobRunner<TEngine>(
     private readonly Dictionary<EngineType, ClearMLBuildQueue> _options = options.CurrentValue.ClearML.ToDictionary(o =>
         o.EngineType
     );
+    private readonly string _openRouterApiKey = options.CurrentValue.OpenRouterApiKey;
 
     public BuildJobRunnerType Type => BuildJobRunnerType.ClearML;
 
@@ -59,14 +60,37 @@ public class ClearMLBuildJobRunner<TEngine>(
             buildOptions,
             cancellationToken
         );
+        bool usesOpenRouter = engineType == EngineType.LlmRemote || HasPostEditModel(buildOptions);
+        string? openRouterApiKey = usesOpenRouter ? _openRouterApiKey : null;
         string jobId = await _clearMLService.CreateTaskAsync(
             buildId,
             projectId,
             script,
             _options[engineType].DockerImage,
+            string.IsNullOrWhiteSpace(openRouterApiKey)
+                ? null
+                : new Dictionary<string, string> { ["OPENROUTER_API_KEY"] = openRouterApiKey },
             cancellationToken
         );
         return (jobId, null);
+    }
+
+    private static bool HasPostEditModel(string? buildOptions)
+    {
+        if (string.IsNullOrWhiteSpace(buildOptions))
+            return false;
+
+        try
+        {
+            return JsonNode.Parse(buildOptions) is JsonObject options
+                && options["post_edit_model"] is JsonValue modelValue
+                && modelValue.TryGetValue(out string? model)
+                && !string.IsNullOrWhiteSpace(model);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     public Task<bool> DeleteJobAsync(string jobId, CancellationToken cancellationToken = default)

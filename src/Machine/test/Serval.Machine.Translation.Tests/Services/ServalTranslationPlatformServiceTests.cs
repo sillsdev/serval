@@ -3,6 +3,34 @@ namespace Serval.Machine.Translation.Services;
 [TestFixture]
 public class ServalTranslationPlatformServiceTests
 {
+    [TestCase("edited")]
+    [TestCase("")]
+    [TestCase(null)]
+    public async Task InsertInferenceResultsAsync_PostEditedTranslation(string? postEditedTranslation)
+    {
+        var env = new TestEnvironment();
+        await using var stream = new MemoryStream();
+        await JsonSerializer.SerializeAsync(
+            stream,
+            new JsonArray
+            {
+                new JsonObject
+                {
+                    ["corpusId"] = "corpus1",
+                    ["textId"] = "MAT",
+                    ["translation"] = "original",
+                    ["postEditedTranslation"] = postEditedTranslation,
+                },
+            }
+        );
+        stream.Seek(0, SeekOrigin.Begin);
+        await env.Service.InsertInferenceResultsAsync("engine1", "build1", stream);
+
+        Assert.That(env.PretranslationContracts, Has.Count.EqualTo(1));
+        Assert.That(env.PretranslationContracts[0].Translation, Is.EqualTo("original"));
+        Assert.That(env.PretranslationContracts[0].PostEditedTranslation, Is.EqualTo(postEditedTranslation));
+    }
+
     [Test]
     public async Task InsertInferenceResultsAsync_Refs()
     {
