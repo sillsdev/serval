@@ -1,4 +1,4 @@
-﻿namespace Serval.Machine.Translation.Services;
+namespace Serval.Machine.Translation.Services;
 
 public class LlmRemotePreprocessBuildJob(
     [FromKeyedServices(EngineGroup.Translation)] IPlatformService platformService,
@@ -87,8 +87,7 @@ public class LlmRemotePreprocessBuildJob(
     )
     {
         IReadOnlyList<DiagnosticContract> diagnostics = GetDiagnostics(
-            stats.TrainCount,
-            stats.InferenceCount,
+            stats,
             sourceLanguageTag,
             targetLanguageTag,
             sourceLanguageHasNativeSupport: true,
@@ -122,6 +121,7 @@ public class LlmRemotePreprocessBuildJob(
             { "EngineId", engineId },
             { "BuildId", buildId },
             { "NumTrainRows", stats.TrainCount },
+            { "NumTrainKeyTermRows", stats.TrainCountByTrainingDataType[TrainingDataType.KeyTerm] },
             { "NumPretranslateRows", stats.InferenceCount },
             { "EngineSourceLanguageTag", sourceLanguageTag },
             { "EngineTargetLanguageTag", targetLanguageTag },
@@ -133,6 +133,7 @@ public class LlmRemotePreprocessBuildJob(
         var executionData = new BuildExecutionData
         {
             TrainCount = stats.TrainCount,
+            TrainKeyTermCount = stats.TrainCountByTrainingDataType[TrainingDataType.KeyTerm],
             InferenceCount = stats.InferenceCount,
             IsTrainFilteredByChapter = stats.IsTrainFilteredByChapter,
             IsInferenceFilteredByChapter = stats.IsInferenceFilteredByChapter,
