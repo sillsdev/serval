@@ -16,13 +16,11 @@
   <Folder Name="/Machine/src/">
     <Project Path="src/Machine/src/Serval.Machine.Shared/Serval.Machine.Shared.csproj" />
     <Project Path="src/Machine/src/Serval.Machine.Translation/Serval.Machine.Translation.csproj" />
-    <Project Path="src/Machine/src/Serval.Machine.WordAlignment/Serval.Machine.WordAlignment.csproj" />
   </Folder>
   <Folder Name="/Machine/test/">
     <Project Path="src/Machine/test/Serval.Machine.IntegrationTests/Serval.Machine.IntegrationTests.csproj" />
     <Project Path="src/Machine/test/Serval.Machine.Shared.Tests/Serval.Machine.Shared.Tests.csproj" />
     <Project Path="src/Machine/test/Serval.Machine.Translation.Tests/Serval.Machine.Translation.Tests.csproj" />
-    <Project Path="src/Machine/test/Serval.Machine.WordAlignment.Tests/Serval.Machine.WordAlignment.Tests.csproj" />
   </Folder>
   <Folder Name="/Serval/" />
   <Folder Name="/Serval/src/">
@@ -37,8 +35,6 @@
     <Project Path="src/Serval/src/Serval.Shared/Serval.Shared.csproj" />
     <Project Path="src/Serval/src/Serval.Translation.Contracts/Serval.Translation.Contracts.csproj" />
     <Project Path="src/Serval/src/Serval.Translation/Serval.Translation.csproj" />
-    <Project Path="src/Serval/src/Serval.WordAlignment.Contracts/Serval.WordAlignment.Contracts.csproj" />
-    <Project Path="src/Serval/src/Serval.WordAlignment/Serval.WordAlignment.csproj" />
   </Folder>
   <Folder Name="/Serval/test/">
     <Project Path="src/Serval/test/Serval.ApiKeys.Tests/Serval.ApiKeys.Tests.csproj" />
@@ -48,7 +44,6 @@
     <Project Path="src/Serval/test/Serval.IntegrationTests/Serval.IntegrationTests.csproj" />
     <Project Path="src/Serval/test/Serval.Shared.Tests/Serval.Shared.Tests.csproj" />
     <Project Path="src/Serval/test/Serval.Translation.Tests/Serval.Translation.Tests.csproj" />
-    <Project Path="src/Serval/test/Serval.WordAlignment.Tests/Serval.WordAlignment.Tests.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path=".csharpierrc.yaml" />

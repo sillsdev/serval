@@ -1,11 +1,5 @@
 namespace Serval.E2ETests;
 
-public enum EngineGroup
-{
-    Translation,
-    WordAlignment,
-}
-
 public record Build
 {
     public string Id { get; set; }
@@ -17,13 +11,6 @@ public record Build
         Id = translationBuild.Id;
         Revision = translationBuild.Revision;
         State = translationBuild.State;
-    }
-
-    public Build(WordAlignmentBuild wordAlignmentBuild)
-    {
-        Id = wordAlignmentBuild.Id;
-        Revision = wordAlignmentBuild.Revision;
-        State = wordAlignmentBuild.State;
     }
 }
 
@@ -43,15 +30,6 @@ public record ParallelCorpus
         SourceCorpora = translationParallelCorpus.SourceCorpora;
         TargetCorpora = translationParallelCorpus.TargetCorpora;
     }
-
-    public ParallelCorpus(WordAlignmentParallelCorpus wordAlignmentParallelCorpus)
-    {
-        Id = wordAlignmentParallelCorpus.Id;
-        Url = wordAlignmentParallelCorpus.Url;
-        Engine = wordAlignmentParallelCorpus.Engine;
-        SourceCorpora = wordAlignmentParallelCorpus.SourceCorpora;
-        TargetCorpora = wordAlignmentParallelCorpus.TargetCorpora;
-    }
 }
 
 public record ParallelCorpusConfig
@@ -70,28 +48,11 @@ public record ParallelCorpusConfig
         };
     }
 
-    public WordAlignmentParallelCorpusConfig ToWordAlignmentParallelCorpusConfig()
-    {
-        return new WordAlignmentParallelCorpusConfig
-        {
-            Name = Name,
-            SourceCorpusIds = SourceCorpusIds,
-            TargetCorpusIds = TargetCorpusIds,
-        };
-    }
-
     public ParallelCorpusConfig(TranslationParallelCorpusConfig translationParallelCorpusConfig)
     {
         Name = translationParallelCorpusConfig.Name;
         SourceCorpusIds = translationParallelCorpusConfig.SourceCorpusIds;
         TargetCorpusIds = translationParallelCorpusConfig.TargetCorpusIds;
-    }
-
-    public ParallelCorpusConfig(WordAlignmentParallelCorpusConfig wordAlignmentParallelCorpusConfig)
-    {
-        Name = wordAlignmentParallelCorpusConfig.Name;
-        SourceCorpusIds = wordAlignmentParallelCorpusConfig.SourceCorpusIds;
-        TargetCorpusIds = wordAlignmentParallelCorpusConfig.TargetCorpusIds;
     }
 }
 
@@ -100,13 +61,9 @@ public class ServalClientHelper : IAsyncDisposable
     public DataFilesClient DataFilesClient { get; }
     public CorporaClient CorporaClient { get; }
     public TranslationEnginesClient TranslationEnginesClient { get; }
-    public WordAlignmentEnginesClient WordAlignmentEnginesClient { get; }
     public TranslationEngineTypesClient TranslationEngineTypesClient { get; }
-
     public TranslationBuildConfig TranslationBuildConfig { get; set; }
-    public WordAlignmentBuildConfig WordAlignmentBuildConfig { get; set; }
 
-    private IDictionary<string, EngineGroup> EngineIdToEngineGroup { get; } = new Dictionary<string, EngineGroup>();
     private string _authToken = "";
     private readonly HttpClient _httpClient;
     private readonly string _prefix;
@@ -136,8 +93,6 @@ public class ServalClientHelper : IAsyncDisposable
         TranslationEngineTypesClient = new TranslationEngineTypesClient(_httpClient);
         _prefix = prefix;
         TranslationBuildConfig = InitTranslationBuildConfig();
-        WordAlignmentEnginesClient = new WordAlignmentEnginesClient(_httpClient);
-        WordAlignmentBuildConfig = InitWordAlignmentBuildConfig();
     }
 
     public async Task InitAsync()
@@ -163,7 +118,6 @@ public class ServalClientHelper : IAsyncDisposable
     public void Setup()
     {
         InitTranslationBuildConfig();
-        InitWordAlignmentBuildConfig();
     }
 
     public TranslationBuildConfig InitTranslationBuildConfig()
@@ -186,17 +140,6 @@ public class ServalClientHelper : IAsyncDisposable
         return TranslationBuildConfig;
     }
 
-    public WordAlignmentBuildConfig InitWordAlignmentBuildConfig()
-    {
-        WordAlignmentBuildConfig = new WordAlignmentBuildConfig
-        {
-            WordAlignOn = [],
-            TrainOn = null,
-            Options = null,
-        };
-        return WordAlignmentBuildConfig;
-    }
-
     public async Task ClearTestDataAsync()
     {
         IList<TranslationEngine> existingTranslationEngines = await TranslationEnginesClient.GetAllAsync();
@@ -204,13 +147,6 @@ public class ServalClientHelper : IAsyncDisposable
         {
             if (translationEngine.Name?.Contains(_prefix) ?? false)
                 await TranslationEnginesClient.DeleteAsync(translationEngine.Id);
-        }
-
-        IList<WordAlignmentEngine> existingWordAlignmentEngines = await WordAlignmentEnginesClient.GetAllAsync();
-        foreach (WordAlignmentEngine wordAlignmentEngine in existingWordAlignmentEngines)
-        {
-            if (wordAlignmentEngine.Name?.Contains(_prefix) ?? false)
-                await WordAlignmentEnginesClient.DeleteAsync(wordAlignmentEngine.Id);
         }
 
         IList<Corpus> existingCorpora = await CorporaClient.GetAllAsync();
@@ -236,36 +172,17 @@ public class ServalClientHelper : IAsyncDisposable
         bool? isModelPersisted = null
     )
     {
-        EngineGroup engineGroup = GetEngineGroup(engineType);
-        if (engineGroup == EngineGroup.Translation)
-        {
-            TranslationEngine engine = await TranslationEnginesClient.CreateAsync(
-                new TranslationEngineConfig
-                {
-                    Name = _prefix + name,
-                    SourceLanguage = sourceLanguage,
-                    TargetLanguage = targetLanguage,
-                    Type = engineType,
-                    IsModelPersisted = isModelPersisted,
-                }
-            );
-            EngineIdToEngineGroup[engine.Id] = engineGroup;
-            return engine.Id;
-        }
-        else
-        {
-            WordAlignmentEngine engine = await WordAlignmentEnginesClient.CreateAsync(
-                new WordAlignmentEngineConfig
-                {
-                    Name = _prefix + name,
-                    SourceLanguage = sourceLanguage,
-                    TargetLanguage = targetLanguage,
-                    Type = engineType,
-                }
-            );
-            EngineIdToEngineGroup[engine.Id] = engineGroup;
-            return engine.Id;
-        }
+        TranslationEngine engine = await TranslationEnginesClient.CreateAsync(
+            new TranslationEngineConfig
+            {
+                Name = _prefix + name,
+                SourceLanguage = sourceLanguage,
+                TargetLanguage = targetLanguage,
+                Type = engineType,
+                IsModelPersisted = isModelPersisted,
+            }
+        );
+        return engine.Id;
     }
 
     public async Task<TranslationBuild> StartTranslationBuildAsync(string engineId)
@@ -275,36 +192,15 @@ public class ServalClientHelper : IAsyncDisposable
 
     public async Task<string> BuildEngineAsync(string engineId)
     {
-        EngineGroup engineGroup = EngineIdToEngineGroup[engineId];
-        Build newJob;
         int revision;
-        if (engineGroup == EngineGroup.Translation)
-        {
-            newJob = new Build(await StartTranslationBuildAsync(engineId));
-            revision = newJob.Revision;
-            await TranslationEnginesClient.GetBuildAsync(engineId, newJob.Id, newJob.Revision);
-        }
-        else
-        {
-            newJob = new Build(await WordAlignmentEnginesClient.StartBuildAsync(engineId, WordAlignmentBuildConfig));
-            revision = newJob.Revision;
-            await WordAlignmentEnginesClient.GetBuildAsync(engineId, newJob.Id, newJob.Revision);
-        }
+        var newJob = new Build(await StartTranslationBuildAsync(engineId));
+        revision = newJob.Revision;
+        await TranslationEnginesClient.GetBuildAsync(engineId, newJob.Id, newJob.Revision);
         while (true)
         {
             try
             {
-                Build result;
-                if (engineGroup == EngineGroup.Translation)
-                {
-                    result = new Build(await TranslationEnginesClient.GetBuildAsync(engineId, newJob.Id, revision + 1));
-                }
-                else
-                {
-                    result = new Build(
-                        await WordAlignmentEnginesClient.GetBuildAsync(engineId, newJob.Id, revision + 1)
-                    );
-                }
+                var result = new Build(await TranslationEnginesClient.GetBuildAsync(engineId, newJob.Id, revision + 1));
                 if (!(result.State == JobState.Active || result.State == JobState.Pending))
                     // build completed
                     break;
@@ -324,28 +220,12 @@ public class ServalClientHelper : IAsyncDisposable
 
     public async Task CancelBuildAsync(string engineId, string buildId, int timeoutSeconds = 20)
     {
-        EngineGroup engineGroup = EngineIdToEngineGroup[engineId];
-        if (engineGroup == EngineGroup.Translation)
-        {
-            await TranslationEnginesClient.CancelBuildAsync(engineId);
-        }
-        else
-        {
-            await WordAlignmentEnginesClient.CancelBuildAsync(engineId);
-        }
+        await TranslationEnginesClient.CancelBuildAsync(engineId);
         int pollIntervalMs = 1000;
         int tries = 1;
         while (true)
         {
-            Build build;
-            if (engineGroup == EngineGroup.Translation)
-            {
-                build = new Build(await TranslationEnginesClient.GetBuildAsync(engineId, buildId));
-            }
-            else
-            {
-                build = new Build(await WordAlignmentEnginesClient.GetBuildAsync(engineId, buildId));
-            }
+            var build = new Build(await TranslationEnginesClient.GetBuildAsync(engineId, buildId));
             if (build.State != JobState.Pending && build.State != JobState.Active)
                 break;
             if (tries++ > timeoutSeconds)
@@ -445,10 +325,6 @@ public class ServalClientHelper : IAsyncDisposable
         bool inference
     )
     {
-        EngineGroup engineGroup = EngineIdToEngineGroup[engineId];
-        if (engineGroup == EngineGroup.WordAlignment)
-            throw new ArgumentException("Word alignment engines do not support non-parallel corpora.");
-
         List<DataFile> sourceFiles = await UploadTextFilesAsync(filesToAdd, sourceLanguage, isTarget: false);
 
         var targetFileConfig = new List<TranslationCorpusFileConfig>();
@@ -588,37 +464,17 @@ public class ServalClientHelper : IAsyncDisposable
         bool inference
     )
     {
-        EngineGroup engineGroup = EngineIdToEngineGroup[engineId];
-        ParallelCorpus parallelCorpus;
-        if (engineGroup == EngineGroup.Translation)
+        var parallelCorpus = new ParallelCorpus(
+            await TranslationEnginesClient.AddParallelCorpusAsync(
+                engineId,
+                parallelCorpusConfig.ToTranslationParallelCorpusConfig()
+            )
+        );
+        if (inference)
         {
-            parallelCorpus = new ParallelCorpus(
-                await TranslationEnginesClient.AddParallelCorpusAsync(
-                    engineId,
-                    parallelCorpusConfig.ToTranslationParallelCorpusConfig()
-                )
+            TranslationBuildConfig.Pretranslate!.Add(
+                new PretranslateCorpusConfig { ParallelCorpusId = parallelCorpus.Id }
             );
-            if (inference)
-            {
-                TranslationBuildConfig.Pretranslate!.Add(
-                    new PretranslateCorpusConfig { ParallelCorpusId = parallelCorpus.Id }
-                );
-            }
-        }
-        else
-        {
-            parallelCorpus = new ParallelCorpus(
-                await WordAlignmentEnginesClient.AddParallelCorpusAsync(
-                    engineId,
-                    parallelCorpusConfig.ToWordAlignmentParallelCorpusConfig()
-                )
-            );
-            if (inference)
-            {
-                WordAlignmentBuildConfig.WordAlignOn!.Add(
-                    new WordAlignmentCorpusConfig { ParallelCorpusId = parallelCorpus.Id }
-                );
-            }
         }
 
         return parallelCorpus.Id;
@@ -711,20 +567,6 @@ public class ServalClientHelper : IAsyncDisposable
             ServerCertificateCustomValidationCallback = (_, _, _, _) => true,
         };
         return handler;
-    }
-
-    public static EngineGroup GetEngineGroup(string engineType)
-    {
-        return engineType switch
-        {
-            "SmtTransfer" => EngineGroup.Translation,
-            "Nmt" => EngineGroup.Translation,
-            "Echo" => EngineGroup.Translation,
-            "LlmRemote" => EngineGroup.Translation,
-            "Statistical" => EngineGroup.WordAlignment,
-            "EchoWordAlignment" => EngineGroup.WordAlignment,
-            _ => throw new ArgumentOutOfRangeException(engineType, "Unknown engine type"),
-        };
     }
 
     public async ValueTask TearDown()

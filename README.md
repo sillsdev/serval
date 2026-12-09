@@ -16,11 +16,10 @@ Serval is designed as a modular monolith with a single deployable unit:
   - Hosts all domain modules in-process; modules communicate via interfaces rather than over the network.
   - Domain modules under `./src/Serval/src`:
     - `Serval.Translation` — translation engine management and pretranslation assembly
-    - `Serval.WordAlignment` — word alignment engine management
     - `Serval.DataFiles` — file and corpus management
     - `Serval.Shared` — common models, configuration, and services shared across modules
   - Engine implementations (also hosted in-process):
-    - `Serval.Machine.Shared` — NMT, SMT Transfer, Statistical, and Echo engine implementations; also runs build jobs and queues ClearML GPU training jobs
+    - `Serval.Machine.Shared` — NMT, SMT Transfer, and Echo engine implementations; also runs build jobs and queues ClearML GPU training jobs
   - External runtime dependencies: MongoDB (persistence), ClearML (GPU training jobs), S3 (shared file storage for training data and models)
 - SIL.DataAccess
   - Abstracts all MongoDB operations
