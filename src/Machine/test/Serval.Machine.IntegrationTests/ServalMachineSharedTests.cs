@@ -21,7 +21,6 @@ public class ServalMachineSharedTests
             c =>
             {
                 c.AddTranslationEngineDataAccess();
-                c.AddWordAlignmentEngineDataAccess();
             }
         );
 
