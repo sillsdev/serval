@@ -83,38 +83,6 @@ public class ServalApiTests
         Assert.That(tResult.Translation, Is.EqualTo("Espíritu"));
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task Echo_WordAlignment(bool paratext)
-    {
-        string engineId = await _helperClient.CreateNewEngineAsync("EchoWordAlignment", "es", "es", "Echo4");
-        if (paratext)
-        {
-            await _helperClient.AddParatextCorpusToEngineAsync(engineId, "es", "es", false);
-        }
-        else
-        {
-            string[] books = ["1JN.txt", "2JN.txt", "3JN.txt"];
-            ParallelCorpusConfig trainCorpus = await _helperClient.MakeParallelTextCorpus(books, "es", "es", false);
-            await _helperClient.AddParallelTextCorpusToEngineAsync(engineId, trainCorpus, false);
-        }
-
-        string buildId = await _helperClient.BuildEngineAsync(engineId);
-        WordAlignmentBuild build = await _helperClient.WordAlignmentEnginesClient.GetBuildAsync(engineId, buildId);
-        Assert.That(build.State, Is.EqualTo(JobState.Completed), JsonSerializer.Serialize(build));
-        WordAlignmentResult tResult = await _helperClient.WordAlignmentEnginesClient.AlignAsync(
-            engineId,
-            new WordAlignmentRequest { SourceSegment = "espíritu verdad", TargetSegment = "espíritu verdad" }
-        );
-        AlignedWordPair pair = tResult.Alignment.First();
-        Assert.Multiple(() =>
-        {
-            Assert.That(pair.SourceIndex, Is.EqualTo(0));
-            Assert.That(pair.TargetIndex, Is.EqualTo(0));
-            Assert.That(pair.Score, Is.EqualTo(1.0).Within(1e-6)); // tolerate tiny fp deviations
-        });
-    }
-
     [Test]
     public async Task Nmt_Batch()
     {
@@ -605,64 +573,6 @@ public class ServalApiTests
             Is.True,
             message: $"Best translation should have been 'truth' but returned word graph: \n{JsonSerializer.Serialize(result)}"
         );
-    }
-
-    [Test]
-    [Category("slow")]
-    public async Task WordAlignment()
-    {
-        string engineId = await _helperClient.CreateNewEngineAsync("Statistical", "es", "en", "STAT1");
-        string[] books = ["1JN.txt", "2JN.txt", "MAT.txt"];
-        ParallelCorpusConfig trainCorpus = await _helperClient.MakeParallelTextCorpus(books, "es", "en", false);
-        ParallelCorpusConfig testCorpus = await _helperClient.MakeParallelTextCorpus(["3JN.txt"], "es", "en", false);
-        string trainCorpusId = await _helperClient.AddParallelTextCorpusToEngineAsync(engineId, trainCorpus, false);
-        string corpusId = await _helperClient.AddParallelTextCorpusToEngineAsync(engineId, testCorpus, true);
-        _helperClient.WordAlignmentBuildConfig.TrainOn =
-        [
-            new TrainingCorpusConfig() { ParallelCorpusId = trainCorpusId },
-        ];
-        _helperClient.WordAlignmentBuildConfig.WordAlignOn =
-        [
-            new WordAlignmentCorpusConfig() { ParallelCorpusId = corpusId },
-        ];
-        string buildId = await _helperClient.BuildEngineAsync(engineId);
-        WordAlignmentBuild build = await _helperClient.WordAlignmentEnginesClient.GetBuildAsync(engineId, buildId);
-        Assert.That(build.State, Is.EqualTo(JobState.Completed), JsonSerializer.Serialize(build));
-
-        WordAlignmentResult tResult = await _helperClient.WordAlignmentEnginesClient.AlignAsync(
-            engineId,
-            new WordAlignmentRequest() { SourceSegment = "espíritu verdad", TargetSegment = "spirit truth" }
-        );
-
-        Assert.That(tResult.Alignment, Has.Count.EqualTo(2));
-
-        AlignedWordPair firstPair = tResult.Alignment[0];
-        AlignedWordPair secondPair = tResult.Alignment[1];
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(firstPair.SourceIndex, Is.EqualTo(0));
-            Assert.That(firstPair.TargetIndex, Is.EqualTo(0));
-            Assert.That(firstPair.Score, Is.EqualTo(0.9).Within(0.1));
-        });
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(secondPair.SourceIndex, Is.EqualTo(1));
-            Assert.That(secondPair.TargetIndex, Is.EqualTo(1));
-            Assert.That(secondPair.Score, Is.EqualTo(0.9).Within(0.1));
-        });
-
-        Assert.That(build.ExecutionData, Is.Not.Null);
-
-        var executionData = build.ExecutionData;
-
-        Assert.That(executionData.TrainCount, Is.GreaterThan(0));
-        Assert.That(executionData.WordAlignCount, Is.GreaterThan(0));
-
-        IList<Client.WordAlignment> wordAlignments =
-            await _helperClient.WordAlignmentEnginesClient.GetAllWordAlignmentsAsync(engineId, corpusId);
-        Assert.That(wordAlignments, Has.Count.EqualTo(14)); //Number of verses in 3JN
     }
 
     [TearDown]

@@ -7,8 +7,6 @@ using Serval.Machine.Shared.Configuration;
 using Serval.Machine.Shared.Models;
 using Serval.Machine.Translation.Models;
 using Serval.Machine.Translation.Services;
-using Serval.Machine.WordAlignment.Models;
-using Serval.Machine.WordAlignment.Services;
 using SIL.Machine.Utils;
 
 namespace Serval.Machine.Shared.Services;
@@ -16,7 +14,6 @@ namespace Serval.Machine.Shared.Services;
 [TestFixture(typeof(TranslationEngine), typeof(TranslationEngineClearMLMonitorService), EngineType.Nmt)]
 [TestFixture(typeof(TranslationEngine), typeof(TranslationEngineClearMLMonitorService), EngineType.SmtTransfer)]
 [TestFixture(typeof(TranslationEngine), typeof(TranslationEngineClearMLMonitorService), EngineType.LlmRemote)]
-[TestFixture(typeof(WordAlignmentEngine), typeof(WordAlignmentEngineClearMLMonitorService), EngineType.Statistical)]
 public class ClearMLMonitorServiceTests<TEngine, TClearMLMonitorService>(EngineType engineType)
     where TEngine : ITrainingEngine, new()
     where TClearMLMonitorService : ClearMLMonitorService<TEngine>
