@@ -14,7 +14,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="SIL.Machine.Translation.Thot" Version="3.9.7" Condition="!Exists('..\..\..\..\..\machine\src\SIL.Machine.Translation.Thot\SIL.Machine.Translation.Thot.csproj')" />
-		<PackageReference Include="YamlDotNet" Version="18.1.0" />
+		<PackageReference Include="YamlDotNet" Version="18.1.1" />
 	</ItemGroup>
 
 	<ItemGroup>

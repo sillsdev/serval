@@ -23,17 +23,19 @@
 		<PackageReference Include="AspNetCore.HealthChecks.System" Version="9.0.0" />
 		<PackageReference Include="Bugsnag" Version="4.1.1" />
 		<PackageReference Include="Bugsnag.AspNet.Core" Version="4.1.1" />
-		<PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.12" />
+		<PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+		<!-- Vulnerable dependency of Microsoft.AspNetCore.Authentication.JwtBearer -->
+		<PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 		<PackageReference Include="icu.net" Version="4.0.0" />
-		<PackageReference Include="NSwag.AspNetCore" Version="14.7.1" />
-		<PackageReference Include="NSwag.MSBuild" Version="14.7.1">
+		<PackageReference Include="NSwag.AspNetCore" Version="14.8.0" />
+		<PackageReference Include="NSwag.MSBuild" Version="14.8.0">
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
 
 		<PackageReference Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" Version="1.10.0-beta.1" />
-		<PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.19.1" />
-		<PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.19.0" />
+		<PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
+		<PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
 	</ItemGroup>
 
 	<ItemGroup>
