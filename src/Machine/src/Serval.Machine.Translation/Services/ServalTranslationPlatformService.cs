@@ -31,12 +31,12 @@ public class ServalTranslationPlatformService(ITranslationPlatformService platfo
     public Task BuildRestartingAsync(string buildId, CancellationToken cancellationToken = default) =>
         _platformService.BuildRestartingAsync(buildId, cancellationToken);
 
-    public Task UpdateLlmBuildMetricsAsync(
+    public Task UpdateBuildMetricsAsync(
         string engineId,
         string buildId,
-        LlmBuildMetricsContract metrics,
+        BuildMetricsContract metrics,
         CancellationToken cancellationToken = default
-    ) => _platformService.UpdateLlmBuildMetricsAsync(engineId, buildId, metrics, cancellationToken);
+    ) => _platformService.UpdateBuildMetricsAsync(engineId, buildId, metrics, cancellationToken);
 
     public Task UpdateBuildStatusAsync(
         string buildId,

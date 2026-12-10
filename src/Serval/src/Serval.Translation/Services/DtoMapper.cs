@@ -255,6 +255,7 @@ public class DtoMapper(IUrlService urlService)
             ResolvedTargetLanguage = source.ResolvedTargetLanguage,
             AveragePretranslationConfidence = source.AveragePretranslationConfidence,
             AverageAlignmentScore = source.AverageAlignmentScore,
+            AverageTrainingDataAlignmentScore = source.AverageTrainingDataAlignmentScore,
             Usage = Map(source.Usage),
         };
 

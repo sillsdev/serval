@@ -2,21 +2,22 @@ namespace Serval.IntegrationTests;
 
 public class TestEnvironment : DisposableBase
 {
-    public const string DatabaseName = "serval_test";
+    public readonly string DatabaseName = $"serval_test_{Guid.NewGuid():N}";
     public readonly MongoClient MongoClient = new();
     public IRepository<SchemaVersion>? SchemaVersions { get; private set; }
     public readonly ServiceCollection Services = [];
-    public readonly IConfiguration Configuration = new ConfigurationBuilder()
-        .AddInMemoryCollection(
-            new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:Mongo"] = $"mongodb://localhost:27017/{DatabaseName}",
-            }
-        )
-        .Build();
+    public readonly IConfiguration Configuration;
 
     public TestEnvironment()
     {
+        Configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:Mongo"] = $"mongodb://localhost:27017/{DatabaseName}",
+                }
+            )
+            .Build();
         Services.AddLogging();
         Services.AddSingleton<MongoDataAccessInitializeService>();
         ResetDatabase();
