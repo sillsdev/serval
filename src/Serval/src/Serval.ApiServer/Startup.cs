@@ -98,12 +98,10 @@ public class Startup(IConfiguration configuration, IWebHostEnvironment environme
             c =>
             {
                 c.AddTranslation();
-                c.AddWordAlignment();
                 c.AddDataFiles();
                 c.AddApiKeys();
                 c.AddMachine();
                 c.AddMachineTranslation();
-                c.AddMachineWordAlignment();
             }
         );
 

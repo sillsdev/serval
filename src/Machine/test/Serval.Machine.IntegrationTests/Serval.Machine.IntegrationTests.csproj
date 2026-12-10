@@ -35,7 +35,6 @@
 		<ProjectReference Include="..\..\..\Serval\src\Serval.Shared\Serval.Shared.csproj" />
 		<ProjectReference Include="..\..\src\Serval.Machine.Shared\Serval.Machine.Shared.csproj" />
 		<ProjectReference Include="..\..\src\Serval.Machine.Translation\Serval.Machine.Translation.csproj" />
-		<ProjectReference Include="..\..\src\Serval.Machine.WordAlignment\Serval.Machine.WordAlignment.csproj" />
 	</ItemGroup>
 
 </Project>

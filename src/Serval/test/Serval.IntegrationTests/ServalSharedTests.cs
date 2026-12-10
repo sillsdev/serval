@@ -21,7 +21,6 @@ public class ServalSharedTests
             c =>
             {
                 c.AddTranslationDataAccess();
-                c.AddWordAlignmentDataAccess();
                 c.AddDataFilesDataAccess();
             }
         );
