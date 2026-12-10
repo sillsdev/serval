@@ -300,10 +300,10 @@ public class PlatformService(
         );
     }
 
-    public async Task UpdateLlmBuildMetricsAsync(
+    public async Task UpdateBuildMetricsAsync(
         string engineId,
         string buildId,
-        LlmBuildMetricsContract metrics,
+        BuildMetricsContract metrics,
         CancellationToken cancellationToken = default
     )
     {
@@ -328,6 +328,8 @@ public class PlatformService(
             {
                 if (usage is not null)
                     u.Set(b => b.ExecutionData.Usage, usage);
+                if (metrics.AverageTrainingDataAlignmentScore is double alignmentScore)
+                    u.Set(b => b.ExecutionData.AverageTrainingDataAlignmentScore, alignmentScore);
             },
             cancellationToken: cancellationToken
         );

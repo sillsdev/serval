@@ -176,7 +176,7 @@ public class ClearMLMonitorServiceTests<TEngine, TClearMLMonitorService>(EngineT
 
     [TestCase(ClearMLTaskStatus.InProgress)]
     [TestCase(ClearMLTaskStatus.Completed)]
-    public async Task MonitorClearMLTasksPerDomain_LlmMetrics_PreservesPrefixesAndMissingValues(
+    public async Task MonitorClearMLTasksPerDomain_BuildMetrics_PreservesPrefixesAndMissingValues(
         ClearMLTaskStatus status
     )
     {
@@ -188,6 +188,7 @@ public class ClearMLMonitorServiceTests<TEngine, TClearMLMonitorService>(EngineT
         var values = new Dictionary<string, double>
         {
             ["example_corpus_size"] = 23,
+            ["training_alignment_score"] = 0.73,
             ["llm_request_count"] = 8,
             ["llm_prompt_tokens"] = 1200,
             ["llm_completion_tokens"] = 340,
@@ -229,11 +230,12 @@ public class ClearMLMonitorServiceTests<TEngine, TClearMLMonitorService>(EngineT
 
         await _platformService
             .Received(1)
-            .UpdateLlmBuildMetricsAsync(
+            .UpdateBuildMetricsAsync(
                 engine.EngineId,
                 engine.CurrentBuild.BuildId,
-                Arg.Is<Serval.Shared.Contracts.LlmBuildMetricsContract>(metrics =>
+                Arg.Is<Serval.Shared.Contracts.BuildMetricsContract>(metrics =>
                     metrics.ExampleCorpusSize == 23
+                    && metrics.AverageTrainingDataAlignmentScore == 0.73
                     && metrics.Llm != null
                     && metrics.Llm.RequestCount == 8
                     && metrics.Llm.PromptTokens == 1200
@@ -246,6 +248,51 @@ public class ClearMLMonitorServiceTests<TEngine, TClearMLMonitorService>(EngineT
                     && metrics.PostEditLlm.CompletionTokens == 80
                     && metrics.PostEditLlm.ReportedCostUsd == 0.002
                     && metrics.PostEditLlm.UnpricedRequestCount == null
+                ),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [TestCase(EngineType.Nmt)]
+    [TestCase(EngineType.LlmRemote)]
+    public async Task MonitorClearMLTasksPerDomain_TrainingAlignmentScoreOnly_UpdatesMetrics(EngineType testEngineType)
+    {
+        if (engineType != testEngineType)
+            return;
+
+        TEngine engine = CreateTestEngine(jobState: BuildJobState.Active);
+        SetupBuildingEngines(engine);
+        string variant = Convert
+            .ToHexString(MD5.HashData(Encoding.UTF8.GetBytes("training_alignment_score")))
+            .ToLowerInvariant();
+        SetupClearMLTasks(
+            CreateClearMLTask(
+                engine.CurrentBuild!.JobId,
+                engine.CurrentBuild.BuildId,
+                ClearMLTaskStatus.InProgress,
+                DateTime.UtcNow,
+                lastMetrics: new()
+                {
+                    [ClearMLMonitorService<TEngine>.SummaryMetric] = new Dictionary<string, ClearMLMetricsEvent>
+                    {
+                        [variant] = new() { Value = 0 },
+                    },
+                }
+            )
+        );
+
+        using IServiceScope scope = _serviceProvider.CreateScope();
+        await _service.MonitorClearMLTasksPerDomain(scope, CancellationToken.None);
+        await _platformService
+            .Received(1)
+            .UpdateBuildMetricsAsync(
+                engine.EngineId,
+                engine.CurrentBuild.BuildId,
+                Arg.Is<Serval.Shared.Contracts.BuildMetricsContract>(metrics =>
+                    metrics.AverageTrainingDataAlignmentScore == 0
+                    && metrics.ExampleCorpusSize == null
+                    && metrics.Llm == null
+                    && metrics.PostEditLlm == null
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -282,10 +329,10 @@ public class ClearMLMonitorServiceTests<TEngine, TClearMLMonitorService>(EngineT
         await _service.MonitorClearMLTasksPerDomain(scope, CancellationToken.None);
         await _platformService
             .Received(1)
-            .UpdateLlmBuildMetricsAsync(
+            .UpdateBuildMetricsAsync(
                 engine.EngineId,
                 engine.CurrentBuild.BuildId,
-                Arg.Is<Serval.Shared.Contracts.LlmBuildMetricsContract>(metrics =>
+                Arg.Is<Serval.Shared.Contracts.BuildMetricsContract>(metrics =>
                     metrics.Llm == null && metrics.PostEditLlm != null && metrics.PostEditLlm.RequestCount == 4
                 ),
                 Arg.Any<CancellationToken>()
@@ -421,10 +468,10 @@ public class ClearMLMonitorServiceTests<TEngine, TClearMLMonitorService>(EngineT
         // Assert
         await _platformService
             .DidNotReceive()
-            .UpdateLlmBuildMetricsAsync(
+            .UpdateBuildMetricsAsync(
                 Arg.Any<string>(),
                 Arg.Any<string>(),
-                Arg.Any<Serval.Shared.Contracts.LlmBuildMetricsContract>(),
+                Arg.Any<Serval.Shared.Contracts.BuildMetricsContract>(),
                 Arg.Any<CancellationToken>()
             );
         await VerifyStatusUpdate(

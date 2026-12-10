@@ -26,10 +26,10 @@ public interface IPlatformService
     Task BuildFaultedAsync(string buildId, string message, CancellationToken cancellationToken = default);
     Task BuildRestartingAsync(string buildId, CancellationToken cancellationToken = default);
 
-    Task UpdateLlmBuildMetricsAsync(
+    Task UpdateBuildMetricsAsync(
         string engineId,
         string buildId,
-        LlmBuildMetricsContract metrics,
+        BuildMetricsContract metrics,
         CancellationToken cancellationToken = default
     );
 

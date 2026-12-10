@@ -11690,6 +11690,9 @@ namespace Serval.Client
         [Newtonsoft.Json.JsonProperty("averageAlignmentScore", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double? AverageAlignmentScore { get; set; } = default!;
 
+        [Newtonsoft.Json.JsonProperty("averageTrainingDataAlignmentScore", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? AverageTrainingDataAlignmentScore { get; set; } = default!;
+
         [Newtonsoft.Json.JsonProperty("usage", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public BuildUsage? Usage { get; set; } = default!;
 
