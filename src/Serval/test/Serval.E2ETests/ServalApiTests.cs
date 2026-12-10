@@ -257,6 +257,13 @@ public class ServalApiTests
             },
         ];
 
+        if (!postedit)
+        {
+            _helperClient.TranslationBuildConfig.Model = "nllb-600m";
+            _helperClient.TranslationBuildConfig.Options =
+                "{\"max_steps\":50, \"use_key_terms\":true, \"train_params\": {\"per_device_train_batch_size\":4}, \"generate_params\":{\"num_beams\": 2}}";
+        }
+
         ParallelCorpusConfig textCorpus = await _helperClient.MakeParallelTextCorpus(
             ["1JN.txt"],
             SourceLanguageCode,
