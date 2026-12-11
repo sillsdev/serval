@@ -31,10 +31,10 @@ public class ServalWordAlignmentPlatformService(IWordAlignmentPlatformService pl
     public Task BuildRestartingAsync(string buildId, CancellationToken cancellationToken = default) =>
         _platformService.BuildRestartingAsync(buildId, cancellationToken);
 
-    public Task UpdateLlmBuildMetricsAsync(
+    public Task UpdateBuildMetricsAsync(
         string engineId,
         string buildId,
-        LlmBuildMetricsContract metrics,
+        BuildMetricsContract metrics,
         CancellationToken cancellationToken = default
     ) => Task.CompletedTask;
 

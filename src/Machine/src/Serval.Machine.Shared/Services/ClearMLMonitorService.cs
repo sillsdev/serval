@@ -132,10 +132,10 @@ public abstract class ClearMLMonitorService<TEngine>(
 
                 if (engine.CurrentBuild.Stage == BuildStage.Train)
                 {
-                    LlmBuildMetricsContract? metrics = GetLlmMetrics(task);
+                    BuildMetricsContract? metrics = GetBuildMetrics(task);
                     if (metrics is not null && engine.Type.ToEngineGroup() == EngineGroup.Translation)
                     {
-                        await platformService.UpdateLlmBuildMetricsAsync(
+                        await platformService.UpdateBuildMetricsAsync(
                             engine.EngineId,
                             engine.CurrentBuild.BuildId,
                             metrics,
@@ -471,16 +471,18 @@ public abstract class ClearMLMonitorService<TEngine>(
         };
     }
 
-    private static LlmBuildMetricsContract? GetLlmMetrics(ClearMLTask task)
+    private static BuildMetricsContract? GetBuildMetrics(ClearMLTask task)
     {
         long? exampleCorpusSize = (long?)GetOptionalMetric(task, "example_corpus_size");
+        double? alignmentScore = GetOptionalMetric(task, "training_alignment_score");
         LlmUsageMetricsContract? llm = GetLlmUsage(task, "llm");
         LlmUsageMetricsContract? postEditLlm = GetLlmUsage(task, "post_edit_llm");
-        return exampleCorpusSize is null && llm is null && postEditLlm is null
+        return exampleCorpusSize is null && alignmentScore is null && llm is null && postEditLlm is null
             ? null
-            : new LlmBuildMetricsContract
+            : new BuildMetricsContract
             {
                 ExampleCorpusSize = exampleCorpusSize,
+                AverageTrainingDataAlignmentScore = alignmentScore,
                 Llm = llm,
                 PostEditLlm = postEditLlm,
             };

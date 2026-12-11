@@ -4,7 +4,7 @@ namespace Serval.Translation.Services;
 public class PlatformServiceTests
 {
     [Test]
-    public async Task UpdateLlmBuildMetrics_StoresTotalsInUsage()
+    public async Task UpdateBuildMetrics_StoresTotalsInUsage()
     {
         var env = new TestEnvironment();
         await env.Builds.InsertAsync(
@@ -21,9 +21,10 @@ public class PlatformServiceTests
                 },
             }
         );
-        var metrics = new Serval.Shared.Contracts.LlmBuildMetricsContract
+        var metrics = new Serval.Shared.Contracts.BuildMetricsContract
         {
             ExampleCorpusSize = 12,
+            AverageTrainingDataAlignmentScore = 0.73,
             Llm = new()
             {
                 RequestCount = 3,
@@ -40,25 +41,28 @@ public class PlatformServiceTests
             },
         };
 
-        await env.PlatformService.UpdateLlmBuildMetricsAsync("wrong-engine", "b0", metrics);
+        await env.PlatformService.UpdateBuildMetricsAsync("wrong-engine", "b0", metrics);
         Assert.That(env.Builds.Get("b0").ExecutionData.Usage!.TotalCostCredits, Is.EqualTo(7));
-        await env.PlatformService.UpdateLlmBuildMetricsAsync("e0", "b0", metrics);
-        await env.PlatformService.UpdateLlmBuildMetricsAsync("e0", "b0", metrics);
+        Assert.That(env.Builds.Get("b0").ExecutionData.AverageTrainingDataAlignmentScore, Is.Null);
+        await env.PlatformService.UpdateBuildMetricsAsync("e0", "b0", metrics);
+        await env.PlatformService.UpdateBuildMetricsAsync("e0", "b0", metrics);
 
         Build build = env.Builds.Get("b0");
         Assert.That(build.ExecutionData.TrainCount, Is.EqualTo(42));
         Assert.That(build.ExecutionData.Warnings, Is.EqualTo(new[] { "existing" }));
+        Assert.That(build.ExecutionData.AverageTrainingDataAlignmentScore, Is.EqualTo(0.73));
         Assert.That(build.ExecutionData.Usage!.TotalCostCredits, Is.EqualTo(0.03m));
         Assert.That(build.ExecutionData.Usage.TotalInputTokens, Is.EqualTo(120));
         Assert.That(build.ExecutionData.Usage.TotalOutputTokens, Is.EqualTo(50));
         var dto = new DtoMapper(Substitute.For<IUrlService>()).Map(build);
+        Assert.That(dto.ExecutionData.AverageTrainingDataAlignmentScore, Is.EqualTo(0.73));
         Assert.That(dto.ExecutionData.Usage!.TotalCostCredits, Is.EqualTo(0.03m));
         Assert.That(dto.ExecutionData.Usage.TotalInputTokens, Is.EqualTo(120));
         Assert.That(dto.ExecutionData.Usage.TotalOutputTokens, Is.EqualTo(50));
     }
 
     [Test]
-    public async Task UpdateLlmBuildMetrics_ReplacesUsageWithLatestPartialSnapshot()
+    public async Task UpdateBuildMetrics_ReplacesUsageWithLatestPartialSnapshot()
     {
         var env = new TestEnvironment();
         await env.Builds.InsertAsync(
@@ -69,7 +73,7 @@ public class PlatformServiceTests
                 Owner = "owner1",
             }
         );
-        await env.PlatformService.UpdateLlmBuildMetricsAsync(
+        await env.PlatformService.UpdateBuildMetricsAsync(
             "e0",
             "b0",
             new()
@@ -82,7 +86,7 @@ public class PlatformServiceTests
                 },
             }
         );
-        await env.PlatformService.UpdateLlmBuildMetricsAsync(
+        await env.PlatformService.UpdateBuildMetricsAsync(
             "e0",
             "b0",
             new()
@@ -103,7 +107,7 @@ public class PlatformServiceTests
     }
 
     [Test]
-    public async Task UpdateLlmBuildMetrics_WithoutUsagePreservesExistingUsage()
+    public async Task UpdateBuildMetrics_WithoutUsagePreservesExistingUsage()
     {
         var env = new TestEnvironment();
         await env.Builds.InsertAsync(
@@ -115,15 +119,19 @@ public class PlatformServiceTests
                 ExecutionData = new()
                 {
                     Usage = new() { TotalCostCredits = 7, TotalInputTokens = 4 },
+                    AverageTrainingDataAlignmentScore = 0.73,
                 },
             }
         );
 
-        await env.PlatformService.UpdateLlmBuildMetricsAsync("e0", "b0", new() { ExampleCorpusSize = 12 });
+        await env.PlatformService.UpdateBuildMetricsAsync("e0", "b0", new() { ExampleCorpusSize = 12 });
 
         BuildUsage usage = env.Builds.Get("b0").ExecutionData.Usage!;
         Assert.That(usage.TotalCostCredits, Is.EqualTo(7));
         Assert.That(usage.TotalInputTokens, Is.EqualTo(4));
+        Assert.That(env.Builds.Get("b0").ExecutionData.AverageTrainingDataAlignmentScore, Is.EqualTo(0.73));
+        await env.PlatformService.UpdateBuildMetricsAsync("e0", "b0", new() { AverageTrainingDataAlignmentScore = 0 });
+        Assert.That(env.Builds.Get("b0").ExecutionData.AverageTrainingDataAlignmentScore, Is.Zero);
     }
 
     [Test]
