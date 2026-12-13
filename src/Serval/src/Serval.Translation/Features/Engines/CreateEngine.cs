@@ -92,11 +92,8 @@ public partial class TranslationEnginesController
     ///   * The name does not have to be unique, as the engine is uniquely identified by the auto-generated id
     /// * **`sourceLanguage`**: The source language code (a valid [IETF language tag](https://en.wikipedia.org/wiki/IETF_language_tag) is recommended)
     /// * **`targetLanguage`**: The target language code (a valid IETF language tag is recommended)
-    /// * **`type`**: **`smt-transfer`** or **`nmt`** or **`echo`** or **`llm-remote`**
+    /// * **`type`**: **`nmt`** or **`echo`** or **`llm-remote`**
     /// * **`isModelPersisted`**: (optional) - see below
-    /// ### smt-transfer
-    /// The Statistical Machine Translation Transfer Learning engine is primarily used for translation suggestions. Typical endpoints: translate, get-word-graph, train-segment
-    /// * **`isModelPersisted`**: (default to `true`) All models are persistent and can be updated with train-segment.  False is not supported.
     /// ### nmt
     /// The Neural Machine Translation engine is primarily used for pretranslations.  It is fine-tuned from Meta's NLLB-200. Valid IETF language tags provided to Serval will be converted to [NLLB-200 codes](https://github.com/facebookresearch/flores/tree/main/flores200#languages-in-flores-200).  See more about language tag resolution [here](https://github.com/sillsdev/serval/wiki/FLORES%E2%80%90200-Language-Code-Resolution-for-NMT-Engine).
     /// * **`isModelPersisted`**: (default to `false`) Whether the model can be downloaded by the client after it has been successfully built.
@@ -105,7 +102,7 @@ public partial class TranslationEnginesController
     ///
     /// Typical endpoints: pretranslate
     /// ### echo
-    /// The echo engine has full coverage of all nmt and smt-transfer endpoints. Endpoints like create and build return empty responses. Endpoints like translate and get-word-graph echo the sent content back to the user in a format that mocks nmt or smt-transfer. For example, translating a segment "test" with the echo engine would yield a translation response with translation "test". This engine is useful for debugging and testing purposes.
+    /// The echo engine has full coverage of all nmt endpoints. Endpoints like create and build return empty responses. Endpoints like translate and get-word-graph echo the sent content back to the user in a format that mocks nmt. For example, translating a segment "test" with the echo engine would yield a translation response with translation "test". This engine is useful for debugging and testing purposes.
     /// ### llm-remote
     /// The LLM Remote engine is currently under development.
     /// ## Sample request:

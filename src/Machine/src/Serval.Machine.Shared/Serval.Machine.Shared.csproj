@@ -13,16 +13,6 @@
 	<Import Project="../../../AssemblyInfo.props" />
 
 	<ItemGroup>
-		<None Remove="thot-new-model.zip" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<Content Include="thot-new-model.zip">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</Content>
-	</ItemGroup>
-
-	<ItemGroup>
 		<PackageReference Include="AspNetCore.HealthChecks.MongoDb" Version="9.0.0" />
 		<PackageReference Include="AspNetCore.HealthChecks.System" Version="9.0.0" />
 		<PackageReference Include="AWSSDK.S3" Version="4.1.4.2" />
@@ -37,9 +27,5 @@
 		<ProjectReference Include="..\..\..\DataAccess\src\SIL.DataAccess\SIL.DataAccess.csproj" />
 		<ProjectReference Include="..\..\..\Serval\src\Serval.Shared.Contracts\Serval.Shared.Contracts.csproj" />
 	</ItemGroup>
-
-	<Target Name="ZipThotNewModel" BeforeTargets="BeforeBuild">
-		<ZipDirectory SourceDirectory="data\thot-new-model" DestinationFile="thot-new-model.zip" Overwrite="true" />
-	</Target>
 
 </Project>

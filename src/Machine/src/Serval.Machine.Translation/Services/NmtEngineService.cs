@@ -186,36 +186,6 @@ public class NmtEngineService(
         return modelInfo;
     }
 
-    public Task<IReadOnlyList<TranslationResultContract>> TranslateAsync(
-        string engineId,
-        int n,
-        string segment,
-        CancellationToken cancellationToken = default
-    )
-    {
-        throw new NotSupportedException();
-    }
-
-    public Task<WordGraphContract> GetWordGraphAsync(
-        string engineId,
-        string segment,
-        CancellationToken cancellationToken = default
-    )
-    {
-        throw new NotSupportedException();
-    }
-
-    public Task TrainSegmentPairAsync(
-        string engineId,
-        string sourceSegment,
-        string targetSegment,
-        bool sentenceStart,
-        CancellationToken cancellationToken = default
-    )
-    {
-        throw new NotSupportedException();
-    }
-
     public Task<int> GetQueueSizeAsync(CancellationToken cancellationToken = default)
     {
         return Task.FromResult(_clearMLQueueService.GetQueueSize(EngineType.Nmt));
