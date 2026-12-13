@@ -321,7 +321,15 @@ public class UsfmGenerationService(
             ) ?? "";
 
         if (!string.IsNullOrEmpty(targetQuoteConvention))
-            usfm = DenormalizeQuotationMarks(usfm, targetQuoteConvention, remarks);
+        {
+            usfm = DenormalizeQuotationMarks(
+                usfm,
+                targetQuoteConvention,
+                remarks,
+                targetSettings?.AllowInvisibleChars ?? false
+            );
+        }
+
         return usfm;
     }
 
@@ -401,7 +409,8 @@ public class UsfmGenerationService(
     private static string DenormalizeQuotationMarks(
         string usfm,
         string quoteConvention,
-        IEnumerable<(int, string)> remarks
+        IEnumerable<(int, string)> remarks,
+        bool allowInvisibleChars
     )
     {
         QuoteConvention targetQuoteConvention = QuoteConventions.Standard.GetQuoteConventionByName(quoteConvention);
@@ -410,7 +419,7 @@ public class UsfmGenerationService(
 
         QuotationMarkDenormalizationFirstPass quotationMarkDenormalizationFirstPass = new(targetQuoteConvention);
 
-        UsfmParser.Parse(usfm, quotationMarkDenormalizationFirstPass);
+        UsfmParser.Parse(usfm, quotationMarkDenormalizationFirstPass, allowInvisibleChars: allowInvisibleChars);
         List<(int ChapterNumber, QuotationMarkUpdateStrategy Strategy)> bestChapterStrategies =
             quotationMarkDenormalizationFirstPass.FindBestChapterStrategies();
 
@@ -446,7 +455,7 @@ public class UsfmGenerationService(
             updateBlockHandlers: [quotationMarkDenormalizer],
             remarks: combinedRemarks
         );
-        UsfmParser.Parse(usfm, updater);
+        UsfmParser.Parse(usfm, updater, allowInvisibleChars: allowInvisibleChars);
 
         usfm = updater.GetUsfm();
         return usfm;
