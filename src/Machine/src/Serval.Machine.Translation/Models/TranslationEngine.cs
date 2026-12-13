@@ -11,5 +11,4 @@ public record TranslationEngine : IPersistableTrainingEngine
     public required bool IsModelPersisted { get; init; }
     public int BuildRevision { get; init; }
     public Build? CurrentBuild { get; init; }
-    public bool? CollectTrainSegmentPairs { get; init; }
 }

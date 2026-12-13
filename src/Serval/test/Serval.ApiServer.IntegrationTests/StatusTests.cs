@@ -26,7 +26,7 @@ public class StatusTests
                 HealthReport healthReport = await client.GetHealthAsync();
                 Assert.That(healthReport, Is.Not.Null);
                 Assert.That(healthReport.Status, Is.Not.EqualTo("Healthy"));
-                Assert.That(healthReport.Results, Has.Count.EqualTo(6));
+                Assert.That(healthReport.Results, Has.Count.EqualTo(5));
                 break;
 
             case 401:

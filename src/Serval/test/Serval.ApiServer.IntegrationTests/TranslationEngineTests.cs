@@ -74,7 +74,6 @@ public class TranslationEngineTests
     private const string ECHO_ENGINE1_ID = "e00000000000000000000001";
     private const string ECHO_ENGINE2_ID = "e00000000000000000000002";
     private const string ECHO_ENGINE3_ID = "e00000000000000000000003";
-    private const string SMT_ENGINE1_ID = "be0000000000000000000001";
     private const string NMT_ENGINE1_ID = "ce0000000000000000000001";
     private const string FILE1_SRC_ID = "f00000000000000000000001";
     private const string FILE1_FILENAME = "file_a";
@@ -134,17 +133,6 @@ public class TranslationEngineTests
             Corpora = [],
             ModelRevision = 1,
         };
-        var be0 = new Engine
-        {
-            Id = SMT_ENGINE1_ID,
-            Name = "be0",
-            SourceLanguage = "en",
-            TargetLanguage = "es",
-            Type = "SMTTransfer",
-            Owner = "client1",
-            Corpora = [],
-            ModelRevision = 1,
-        };
         var ce0 = new Engine
         {
             Id = NMT_ENGINE1_ID,
@@ -157,7 +145,7 @@ public class TranslationEngineTests
             ModelRevision = 1,
         };
 
-        await _env.Engines.InsertAllAsync([e0, e1, e2, be0, ce0]);
+        await _env.Engines.InsertAllAsync([e0, e1, e2, ce0]);
 
         var srcFile = new DataFiles.Models.DataFile
         {
@@ -255,7 +243,7 @@ public class TranslationEngineTests
         {
             case 200:
                 ICollection<TranslationEngine> results = await client.GetAllAsync();
-                Assert.That(results, Has.Count.EqualTo(4));
+                Assert.That(results, Has.Count.EqualTo(3));
                 Assert.That(results.All(eng => eng.SourceLanguage.Equals("en")));
                 break;
             case 403:
@@ -368,7 +356,7 @@ public class TranslationEngineTests
             case 200:
                 await client.DeleteAsync(engineId);
                 ICollection<TranslationEngine> results = await client.GetAllAsync();
-                Assert.That(results, Has.Count.EqualTo(3));
+                Assert.That(results, Has.Count.EqualTo(2));
                 Assert.That(results.All(eng => eng.SourceLanguage.Equals("en")));
                 break;
             case 403:
@@ -378,228 +366,6 @@ public class TranslationEngineTests
                 );
                 Assert.That(ex?.StatusCode, Is.EqualTo(expectedStatusCode));
                 break;
-            default:
-                Assert.Fail("Unanticipated expectedStatusCode. Check test case for typo.");
-                break;
-        }
-    }
-
-    [Test]
-    [TestCase(new[] { Scopes.ReadTranslationEngines, Scopes.UpdateTranslationEngines }, 200, ECHO_ENGINE1_ID)]
-    [TestCase(new[] { Scopes.ReadTranslationEngines, Scopes.UpdateTranslationEngines }, 404, DOES_NOT_EXIST_ENGINE_ID)]
-    [TestCase(new[] { Scopes.ReadTranslationEngines, Scopes.UpdateTranslationEngines }, 409, ECHO_ENGINE2_ID)]
-    [TestCase(new[] { Scopes.ReadFiles }, 403, ECHO_ENGINE1_ID)] //Arbitrary unrelated privilege
-    public async Task TranslateSegmentWithEngineByIdAsync(
-        IEnumerable<string> scope,
-        int expectedStatusCode,
-        string engineId
-    )
-    {
-        TranslationEnginesClient client = _env.CreateTranslationEnginesClient(scope);
-        switch (expectedStatusCode)
-        {
-            case 200:
-                await _env.Builds.InsertAsync(
-                    new Build
-                    {
-                        EngineRef = engineId,
-                        Owner = "client1",
-                        State = Shared.Contracts.JobState.Completed,
-                    }
-                );
-                Client.TranslationResult result = await client.TranslateAsync(engineId, "This is a test .");
-                Assert.That(result.Translation, Is.EqualTo("This is a test ."));
-                Assert.That(result.Sources, Has.Count.EqualTo(5));
-                Assert.That(
-                    result.Sources,
-                    Has.All.EquivalentTo(new[] { Client.TranslationSource.Primary, Client.TranslationSource.Secondary })
-                );
-                break;
-            case 409:
-            {
-                ServalApiException? ex = await Assert.ThrowsAsync<ServalApiException>(() =>
-                    client.TranslateAsync(engineId, "This is a test .")
-                );
-                Assert.That(ex?.StatusCode, Is.EqualTo(expectedStatusCode));
-                break;
-            }
-            case 403:
-            case 404:
-            {
-                ServalApiException? ex = await Assert.ThrowsAsync<ServalApiException>(() =>
-                    client.TranslateAsync(engineId, "This is a test .")
-                );
-                Assert.That(ex?.StatusCode, Is.EqualTo(expectedStatusCode));
-                break;
-            }
-            default:
-                Assert.Fail("Unanticipated expectedStatusCode. Check test case for typo.");
-                break;
-        }
-    }
-
-    [Test]
-    [TestCase(new[] { Scopes.ReadTranslationEngines, Scopes.UpdateTranslationEngines }, 200, ECHO_ENGINE1_ID)]
-    [TestCase(new[] { Scopes.ReadTranslationEngines }, 404, DOES_NOT_EXIST_ENGINE_ID)]
-    [TestCase(new[] { Scopes.ReadTranslationEngines, Scopes.UpdateTranslationEngines }, 409, ECHO_ENGINE2_ID)]
-    [TestCase(new[] { Scopes.ReadFiles }, 403, ECHO_ENGINE1_ID)] //Arbitrary unrelated privilege
-    public async Task TranslateNSegmentWithEngineByIdAsync(
-        IEnumerable<string> scope,
-        int expectedStatusCode,
-        string engineId
-    )
-    {
-        TranslationEnginesClient client = _env.CreateTranslationEnginesClient(scope);
-        switch (expectedStatusCode)
-        {
-            case 200:
-                await _env.Builds.InsertAsync(
-                    new Build
-                    {
-                        EngineRef = engineId,
-                        Owner = "client1",
-                        State = Shared.Contracts.JobState.Completed,
-                    }
-                );
-                ICollection<Client.TranslationResult> results = await client.TranslateNAsync(
-                    engineId,
-                    1,
-                    "This is a test ."
-                );
-                Assert.That(results, Has.Count.EqualTo(1));
-                Assert.That(results.First().Translation, Is.EqualTo("This is a test ."));
-                Assert.That(results.First().Sources, Has.Count.EqualTo(5));
-                Assert.That(
-                    results.First().Sources,
-                    Has.All.EquivalentTo(new[] { Client.TranslationSource.Primary, Client.TranslationSource.Secondary })
-                );
-                break;
-            case 409:
-            {
-                ServalApiException? ex = await Assert.ThrowsAsync<ServalApiException>(() =>
-                    client.TranslateNAsync(engineId, 1, "This is a test .")
-                );
-                Assert.That(ex?.StatusCode, Is.EqualTo(expectedStatusCode));
-                break;
-            }
-            case 403:
-            case 404:
-            {
-                ServalApiException? ex = await Assert.ThrowsAsync<ServalApiException>(() =>
-                    client.TranslateNAsync(engineId, 1, "This is a test .")
-                );
-                Assert.That(ex?.StatusCode, Is.EqualTo(expectedStatusCode));
-                break;
-            }
-            default:
-                Assert.Fail("Unanticipated expectedStatusCode. Check test case for typo.");
-                break;
-        }
-    }
-
-    [Test]
-    [TestCase(new[] { Scopes.ReadTranslationEngines, Scopes.UpdateTranslationEngines }, 200, ECHO_ENGINE1_ID)]
-    [TestCase(new[] { Scopes.ReadTranslationEngines, Scopes.UpdateTranslationEngines }, 404, DOES_NOT_EXIST_ENGINE_ID)]
-    [TestCase(new[] { Scopes.ReadTranslationEngines, Scopes.UpdateTranslationEngines }, 409, ECHO_ENGINE2_ID)]
-    [TestCase(new[] { Scopes.ReadFiles }, 403, ECHO_ENGINE1_ID)] //Arbitrary unrelated privilege
-    public async Task GetWordGraphForSegmentByIdAsync(
-        IEnumerable<string> scope,
-        int expectedStatusCode,
-        string engineId
-    )
-    {
-        TranslationEnginesClient client = _env.CreateTranslationEnginesClient(scope);
-        switch (expectedStatusCode)
-        {
-            case 200:
-                TranslationCorpus addedCorpus = await client.AddCorpusAsync(engineId, TestCorpusConfig);
-                await _env.Builds.InsertAsync(
-                    new Build
-                    {
-                        EngineRef = engineId,
-                        Owner = "client1",
-                        State = Shared.Contracts.JobState.Completed,
-                    }
-                );
-                Client.WordGraph wg = await client.GetWordGraphAsync(engineId, "This is a test .");
-                Assert.Multiple(() =>
-                {
-                    Assert.That(wg.FinalStates[0], Is.EqualTo(4));
-                    Assert.That(wg.Arcs, Has.Count.EqualTo(4));
-                });
-                break;
-            case 409:
-            {
-                ServalApiException? ex = await Assert.ThrowsAsync<ServalApiException>(() =>
-                    client.GetWordGraphAsync(engineId, "This is a test .")
-                );
-                Assert.That(ex?.StatusCode, Is.EqualTo(expectedStatusCode));
-                break;
-            }
-            case 403:
-            case 404:
-            {
-                ServalApiException? ex = await Assert.ThrowsAsync<ServalApiException>(() =>
-                    client.GetWordGraphAsync(engineId, "This is a test .")
-                );
-                Assert.That(ex?.StatusCode, Is.EqualTo(expectedStatusCode));
-                break;
-            }
-            default:
-                Assert.Fail("Unanticipated expectedStatusCode. Check test case for typo.");
-                break;
-        }
-    }
-
-    [Test]
-    [TestCase(new[] { Scopes.UpdateTranslationEngines }, 200, ECHO_ENGINE1_ID)]
-    [TestCase(new[] { Scopes.UpdateTranslationEngines }, 404, DOES_NOT_EXIST_ENGINE_ID)]
-    [TestCase(new[] { Scopes.UpdateTranslationEngines }, 409, ECHO_ENGINE2_ID)]
-    [TestCase(new[] { Scopes.ReadFiles }, 403, ECHO_ENGINE1_ID)] //Arbitrary unrelated privilege
-    public async Task TrainEngineByIdOnSegmentPairAsync(
-        IEnumerable<string> scope,
-        int expectedStatusCode,
-        string engineId
-    )
-    {
-        TranslationEnginesClient client = _env.CreateTranslationEnginesClient(scope);
-        var sp = new SegmentPair
-        {
-            SourceSegment = "This is a test .",
-            TargetSegment = "This is a test .",
-            SentenceStart = true,
-        };
-        switch (expectedStatusCode)
-        {
-            case 200:
-                TranslationCorpus addedCorpus = await client.AddCorpusAsync(engineId, TestCorpusConfig);
-                await _env.Builds.InsertAsync(
-                    new Build
-                    {
-                        EngineRef = engineId,
-                        Owner = "client1",
-                        State = Shared.Contracts.JobState.Completed,
-                    }
-                );
-                await client.TrainSegmentAsync(engineId, sp);
-                break;
-            case 409:
-            {
-                ServalApiException? ex = await Assert.ThrowsAsync<ServalApiException>(() =>
-                    client.TrainSegmentAsync(engineId, sp)
-                );
-                Assert.That(ex?.StatusCode, Is.EqualTo(expectedStatusCode));
-                break;
-            }
-            case 403:
-            case 404:
-            {
-                ServalApiException? ex = await Assert.ThrowsAsync<ServalApiException>(() =>
-                    client.TrainSegmentAsync(engineId, sp)
-                );
-                Assert.That(ex?.StatusCode, Is.EqualTo(expectedStatusCode));
-                break;
-            }
             default:
                 Assert.Fail("Unanticipated expectedStatusCode. Check test case for typo.");
                 break;
@@ -1318,7 +1084,7 @@ public class TranslationEngineTests
     }
 
     [Test]
-    [TestCase(new[] { Scopes.ReadTranslationEngines }, 200, SMT_ENGINE1_ID)]
+    [TestCase(new[] { Scopes.ReadTranslationEngines }, 200, NMT_ENGINE1_ID)]
     [TestCase(new[] { Scopes.ReadTranslationEngines }, 404, DOES_NOT_EXIST_ENGINE_ID, false)]
     [TestCase(new[] { Scopes.ReadFiles }, 403, ECHO_ENGINE1_ID)] //Arbitrary unrelated privilege
     public async Task GetAllBuildsForEngineByIdAsync(
@@ -1360,10 +1126,10 @@ public class TranslationEngineTests
     }
 
     [Test]
-    [TestCase(new[] { Scopes.ReadTranslationEngines }, 200, SMT_ENGINE1_ID)]
-    [TestCase(new[] { Scopes.ReadTranslationEngines }, 408, SMT_ENGINE1_ID, true)]
+    [TestCase(new[] { Scopes.ReadTranslationEngines }, 200, NMT_ENGINE1_ID)]
+    [TestCase(new[] { Scopes.ReadTranslationEngines }, 408, NMT_ENGINE1_ID, true)]
     [TestCase(new[] { Scopes.ReadTranslationEngines }, 404, DOES_NOT_EXIST_ENGINE_ID, false)]
-    [TestCase(new[] { Scopes.ReadTranslationEngines }, 404, SMT_ENGINE1_ID, false)]
+    [TestCase(new[] { Scopes.ReadTranslationEngines }, 404, NMT_ENGINE1_ID, false)]
     [TestCase(new[] { Scopes.ReadFiles }, 403, ECHO_ENGINE1_ID)] //Arbitrary unrelated privilege
     public async Task GetBuildByIdForEngineByIdAsync(
         IEnumerable<string> scope,
@@ -2320,7 +2086,6 @@ public class TranslationEngineTests
 
     [Test]
     [TestCase("Nmt")]
-    [TestCase("SmtTransfer")]
     [TestCase("Echo")]
     public async Task GetLanguageInfoAsync(string engineType)
     {
@@ -2493,102 +2258,9 @@ public class TranslationEngineTests
             >();
             Builds = _scope.ServiceProvider.GetRequiredService<IRepository<Build>>();
 
-            var sources = new HashSet<Translation.Contracts.TranslationSource>
-            {
-                Translation.Contracts.TranslationSource.Primary,
-                Translation.Contracts.TranslationSource.Secondary,
-            };
-            var translationResult = new TranslationResultContract
-            {
-                Translation = "This is a test .",
-                SourceTokens = "This is a test .".Split(),
-                TargetTokens = "This is a test .".Split(),
-                Confidences = [1.0, 1.0, 1.0, 1.0, 1.0],
-                Sources = [sources, sources, sources, sources, sources],
-                Alignment =
-                [
-                    new AlignedWordPairContract { SourceIndex = 0, TargetIndex = 0 },
-                    new AlignedWordPairContract { SourceIndex = 1, TargetIndex = 1 },
-                    new AlignedWordPairContract { SourceIndex = 2, TargetIndex = 2 },
-                    new AlignedWordPairContract { SourceIndex = 3, TargetIndex = 3 },
-                    new AlignedWordPairContract { SourceIndex = 4, TargetIndex = 4 },
-                ],
-                Phrases =
-                [
-                    new PhraseContract
-                    {
-                        SourceSegmentStart = 0,
-                        SourceSegmentEnd = 5,
-                        TargetSegmentCut = 5,
-                    },
-                ],
-            };
-            var wordGraph = new WordGraphContract
-            {
-                SourceTokens = "This is a test .".Split(),
-                InitialStateScore = 0.0,
-                FinalStates = new HashSet<int> { 4 },
-                Arcs =
-                [
-                    new WordGraphArcContract
-                    {
-                        PrevState = 0,
-                        NextState = 1,
-                        Score = 1.0,
-                        TargetTokens = [],
-                        Confidences = [],
-                        SourceSegmentStart = 0,
-                        SourceSegmentEnd = 1,
-                        Alignment = [],
-                        Sources = [],
-                    },
-                    new WordGraphArcContract
-                    {
-                        PrevState = 1,
-                        NextState = 2,
-                        Score = 1.0,
-                        TargetTokens = [],
-                        Confidences = [],
-                        SourceSegmentStart = 1,
-                        SourceSegmentEnd = 2,
-                        Alignment = [],
-                        Sources = [],
-                    },
-                    new WordGraphArcContract
-                    {
-                        PrevState = 2,
-                        NextState = 3,
-                        Score = 1.0,
-                        TargetTokens = [],
-                        Confidences = [],
-                        SourceSegmentStart = 2,
-                        SourceSegmentEnd = 3,
-                        Alignment = [],
-                        Sources = [],
-                    },
-                    new WordGraphArcContract
-                    {
-                        PrevState = 3,
-                        NextState = 4,
-                        Score = 1.0,
-                        TargetTokens = [],
-                        Confidences = [],
-                        SourceSegmentStart = 3,
-                        SourceSegmentEnd = 5,
-                        Alignment = [],
-                        Sources = [],
-                    },
-                ],
-            };
             var languageInfo = new LanguageInfoContract { IsNative = true, InternalCode = "abc_123" };
 
             EchoService = Substitute.For<ITranslationEngineService>();
-            EchoService
-                .TranslateAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult<IReadOnlyList<TranslationResultContract>>([translationResult]));
-            EchoService
-                .GetWordGraphAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult(wordGraph));
             EchoService
                 .GetModelDownloadUrlAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(
@@ -2617,12 +2289,6 @@ public class TranslationEngineTests
                 .Returns(Task.FromResult(new StartBuildContract()));
 
             NmtService = Substitute.For<ITranslationEngineService>();
-            NmtService
-                .GetWordGraphAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns(Task.FromException<WordGraphContract>(new NotSupportedException()));
-            NmtService
-                .TranslateAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns(Task.FromException<IReadOnlyList<TranslationResultContract>>(new NotSupportedException()));
             NmtService.GetQueueSizeAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(0));
             NmtService
                 .GetLanguageInfoAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -2641,20 +2307,6 @@ public class TranslationEngineTests
                 )
                 .Returns(Task.FromResult(new StartBuildContract { Model = "nllb" }));
 
-            SmtService = Substitute.For<ITranslationEngineService>();
-            SmtService
-                .GetLanguageInfoAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult(languageInfo));
-            SmtService
-                .StartBuildAsync(
-                    Arg.Any<string>(),
-                    Arg.Any<string>(),
-                    Arg.Any<IReadOnlyList<ParallelCorpusContract>>(),
-                    Arg.Any<string?>(),
-                    Arg.Any<string?>(),
-                    Arg.Any<CancellationToken>()
-                )
-                .Returns(Task.FromResult(new StartBuildContract()));
             _dataFileOptions = _scope.ServiceProvider.GetRequiredService<IOptionsMonitor<DataFileOptions>>();
             ZipParatextProject(FILE3_FILENAME);
             ZipParatextProject(FILE4_FILENAME);
@@ -2668,7 +2320,6 @@ public class TranslationEngineTests
         public IRepository<Build> Builds { get; }
         public ITranslationEngineService EchoService { get; }
         public ITranslationEngineService NmtService { get; }
-        public ITranslationEngineService SmtService { get; }
 
         public TranslationBuildsClient CreateTranslationBuildsClient(IEnumerable<string>? scope = null)
         {
@@ -2725,7 +2376,6 @@ public class TranslationEngineTests
         {
             services.AddKeyedScoped("echo", (_, _) => EchoService);
             services.AddKeyedScoped("nmt", (_, _) => NmtService);
-            services.AddKeyedScoped("smttransfer", (_, _) => SmtService);
         }
 
         public DataFilesClient CreateDataFilesClient()

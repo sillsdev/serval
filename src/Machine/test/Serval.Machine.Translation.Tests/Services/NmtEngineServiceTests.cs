@@ -263,13 +263,6 @@ public class NmtEngineServiceTests
                             DockerImage = "default",
                             Queue = "default",
                         },
-                        new ClearMLBuildQueue()
-                        {
-                            EngineType = EngineType.SmtTransfer,
-                            ModelType = "thot",
-                            DockerImage = "default",
-                            Queue = "default",
-                        },
                     ],
                 }
             );

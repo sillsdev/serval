@@ -98,7 +98,6 @@ public abstract class ClearMLMonitorService<TEngine>(
                 IPlatformService platformService = scope.ServiceProvider.GetRequiredKeyedService<IPlatformService>(
                     engine.Type switch
                     {
-                        EngineType.SmtTransfer => EngineGroup.Translation,
                         EngineType.Nmt => EngineGroup.Translation,
                         EngineType.LlmRemote => EngineGroup.Translation,
                         _ => throw new InvalidEnumArgumentException(

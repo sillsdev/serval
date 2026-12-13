@@ -12,7 +12,6 @@ using SIL.Machine.Utils;
 namespace Serval.Machine.Shared.Services;
 
 [TestFixture(typeof(TranslationEngine), typeof(TranslationEngineClearMLMonitorService), EngineType.Nmt)]
-[TestFixture(typeof(TranslationEngine), typeof(TranslationEngineClearMLMonitorService), EngineType.SmtTransfer)]
 [TestFixture(typeof(TranslationEngine), typeof(TranslationEngineClearMLMonitorService), EngineType.LlmRemote)]
 public class ClearMLMonitorServiceTests<TEngine, TClearMLMonitorService>(EngineType engineType)
     where TEngine : ITrainingEngine, new()

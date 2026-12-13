@@ -87,42 +87,6 @@ public class EchoTranslationEngineServiceTests
     }
 
     [Test]
-    public async Task TrainSegmentPairAsync()
-    {
-        using var env = new TestEnvironment();
-
-        await env.Service.StartBuildAsync(EngineId1, BuildId1, [], "{}");
-        await env.WaitForBuildToStartAsync();
-        TranslationEngine engine = env.Engines.Get(EngineId1);
-        Assert.That(engine.CurrentBuild, Is.Not.Null);
-        Assert.That(engine.CurrentBuild!.JobState, Is.EqualTo(BuildJobState.Active));
-        await env.Service.TrainSegmentPairAsync(EngineId1, "esto es una prueba.", "this is a test.", true);
-        await env.WaitForBuildToFinishAsync();
-        engine = env.Engines.Get(EngineId1);
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(engine.CurrentBuild, Is.Null);
-            Assert.That(engine.BuildRevision, Is.EqualTo(2));
-        }
-    }
-
-    [Test]
-    public async Task TranslateAsync()
-    {
-        using var env = new TestEnvironment();
-        TranslationResultContract result = (await env.Service.TranslateAsync(EngineId1, n: 1, "this is a test."))[0];
-        Assert.That(result.Translation, Is.EqualTo("this is a test."));
-    }
-
-    [Test]
-    public async Task GetWordGraphAsync()
-    {
-        using var env = new TestEnvironment();
-        WordGraphContract result = await env.Service.GetWordGraphAsync(EngineId1, "this is a test.");
-        Assert.That(result.Arcs.Select(a => string.Join(' ', a.TargetTokens)), Is.EqualTo(["this", "is", "a"]));
-    }
-
-    [Test]
     public async Task GetLanguageInfoAsync()
     {
         using var env = new TestEnvironment();

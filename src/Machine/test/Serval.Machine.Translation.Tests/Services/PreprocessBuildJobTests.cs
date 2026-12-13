@@ -166,7 +166,7 @@ public class PreprocessBuildJobTests
         env.LanguageTagService.ConvertToFlores200Code(Arg.Any<string>(), out Arg.Any<string>())
             .Returns(Flores200Support.None);
 
-        await env.RunBuildJobAsync(corpus1, engineId: "engine4");
+        await env.RunBuildJobAsync(corpus1, engineId: "engine3");
         Assert.That(env.ExecutionData.Warnings, Has.Count.EqualTo(11));
         Assert.That(env.ExecutionData.Diagnostics, Has.Count.EqualTo(11));
         Assert.That(env.ExecutionData.DiagnosticsTruncated, Is.False);
@@ -320,7 +320,7 @@ public class PreprocessBuildJobTests
         }
 
         env.BuildJobOptions.CurrentValue.Returns(new BuildJobOptions() { MaxWarnings = 1, MaxDiagnostics = 1 });
-        await env.RunBuildJobAsync(corpus1, engineId: "engine4");
+        await env.RunBuildJobAsync(corpus1, engineId: "engine3");
         // Two warnings after truncation + one warning mentioning that warnings were truncated
         Assert.That(env.ExecutionData.Warnings, Has.Count.EqualTo(2));
         Assert.That(env.ExecutionData.Diagnostics, Has.Count.EqualTo(1));
@@ -415,18 +415,6 @@ public class PreprocessBuildJobTests
         ParallelCorpusContract corpus1 = TestEnvironment.TextFileCorpus(sourceLanguage: "xxx", targetLanguage: "zzz");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => env.RunBuildJobAsync(corpus1, engineId: "engine2"));
-    }
-
-    [Test]
-    public async Task RunAsync_UnknownLanguageTagsNoDataSmtTransfer()
-    {
-        TestEnvironment env = new();
-        env.LanguageTagService.ConvertToFlores200Code("xxx", out Arg.Any<string>())
-            .Returns(Flores200Support.OnlyScript);
-        env.LanguageTagService.ConvertToFlores200Code("zzz", out Arg.Any<string>()).Returns(Flores200Support.None);
-        ParallelCorpusContract corpus1 = TestEnvironment.TextFileCorpus(sourceLanguage: "xxx", targetLanguage: "zzz");
-
-        await env.RunBuildJobAsync(corpus1, engineId: "engine3", engineType: EngineType.SmtTransfer);
     }
 
     [Test]
@@ -647,14 +635,12 @@ public class PreprocessBuildJobTests
         public ISharedFileService SharedFileService { get; }
         public IPlatformService PlatformService { get; }
         public MemoryRepository<TranslationEngine> Engines { get; }
-        public MemoryRepository<TrainSegmentPair> TrainSegmentPairs { get; }
         public IBuildJobService<TranslationEngine> BuildJobService { get; }
         public IClearMLService ClearMLService { get; }
         public IOptionsMonitor<BuildJobOptions> BuildJobOptions { get; }
         public ILanguageTagService LanguageTagService { get; }
         public IParallelCorpusService ParallelCorpusService { get; }
         public IBuildDiagnosticService BuildDiagnosticService { get; }
-        public SmtTransferEngineStateService StateService { get; private set; }
 
         public BuildExecutionData ExecutionData { get; private set; } = new BuildExecutionData();
 
@@ -712,27 +698,6 @@ public class PreprocessBuildJobTests
                 {
                     Id = "engine3",
                     EngineId = "engine3",
-                    Type = EngineType.SmtTransfer,
-                    SourceLanguage = "xxx",
-                    TargetLanguage = "zzz",
-                    BuildRevision = 1,
-                    IsModelPersisted = true,
-                    CurrentBuild = new()
-                    {
-                        BuildId = "build1",
-                        JobId = "job1",
-                        JobState = BuildJobState.Pending,
-                        BuildJobRunner = BuildJobRunnerType.Local,
-                        Stage = BuildStage.Preprocess,
-                        ExecutionData = new BuildExecutionData(),
-                    },
-                }
-            );
-            Engines.Add(
-                new TranslationEngine
-                {
-                    Id = "engine4",
-                    EngineId = "engine4",
                     Type = EngineType.Nmt,
                     SourceLanguage = "es",
                     TargetLanguage = "en",
@@ -750,7 +715,6 @@ public class PreprocessBuildJobTests
                     },
                 }
             );
-            TrainSegmentPairs = new MemoryRepository<TrainSegmentPair>();
             PlatformService = Substitute.For<IPlatformService>();
             PlatformService.EngineGroup.Returns(EngineGroup.Translation);
             PlatformService.UpdateBuildExecutionDataAsync(
@@ -772,13 +736,6 @@ public class PreprocessBuildJobTests
                             DockerImage = "default",
                             Queue = "default",
                         },
-                        new ClearMLBuildQueue()
-                        {
-                            EngineType = EngineType.SmtTransfer,
-                            ModelType = "thot",
-                            DockerImage = "default",
-                            Queue = "default",
-                        },
                     ],
                 }
             );
@@ -788,9 +745,6 @@ public class PreprocessBuildJobTests
                 .Returns(Task.FromResult<string?>("project1"));
             ClearMLService
                 .GetProjectIdAsync("engine2", Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult<string?>("project1"));
-            ClearMLService
-                .GetProjectIdAsync("engine3", Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<string?>("project1"));
             ClearMLService
                 .CreateTaskAsync(
@@ -807,16 +761,13 @@ public class PreprocessBuildJobTests
             BuildJobService = new BuildJobService<TranslationEngine>(
                 [
                     new TranslationEngineLocalBuildJobRunner(
-                        [new NmtLocalBuildJobFactory(), new SmtTransferLocalBuildJobFactory()],
+                        [new NmtLocalBuildJobFactory()],
                         Substitute.For<IServiceScopeFactory>(),
                         Substitute.For<ILogger<TranslationEngineLocalBuildJobRunner>>()
                     ),
                     new ClearMLBuildJobRunner<TranslationEngine>(
                         ClearMLService,
-                        [
-                            new NmtClearMLBuildJobFactory(SharedFileService, LanguageTagService, Engines),
-                            new SmtTransferClearMLBuildJobFactory(SharedFileService, Engines),
-                        ],
+                        [new NmtClearMLBuildJobFactory(SharedFileService, LanguageTagService, Engines)],
                         BuildJobOptions
                     ),
                 ],
@@ -839,7 +790,6 @@ public class PreprocessBuildJobTests
                         Severity = code == "USFM-0003" ? DiagnosticSeverity.Info : DiagnosticSeverity.Warn,
                     };
                 });
-            StateService = CreateStateService();
         }
 
         public PreprocessBuildJob<TranslationEngine> GetBuildJob(EngineType engineType)
@@ -856,22 +806,6 @@ public class PreprocessBuildJobTests
                         BuildJobService,
                         SharedFileService,
                         LanguageTagService,
-                        ParallelCorpusService,
-                        BuildDiagnosticService,
-                        BuildJobOptions
-                    );
-                }
-                case EngineType.SmtTransfer:
-                {
-                    return new SmtTransferPreprocessBuildJob(
-                        PlatformService,
-                        Engines,
-                        new MemoryDataAccessContext(),
-                        Substitute.For<ILogger<SmtTransferPreprocessBuildJob>>(),
-                        BuildJobService,
-                        SharedFileService,
-                        StateService,
-                        TrainSegmentPairs,
                         ParallelCorpusService,
                         BuildDiagnosticService,
                         BuildJobOptions
@@ -989,19 +923,6 @@ public class PreprocessBuildJobTests
                 Format = FileFormat.Text,
                 Location = $"{name}.txt",
             };
-        }
-
-        private static SmtTransferEngineStateService CreateStateService()
-        {
-            var options = Substitute.For<IOptionsMonitor<SmtTransferEngineOptions>>();
-            options.CurrentValue.Returns(new SmtTransferEngineOptions());
-            return new SmtTransferEngineStateService(
-                Substitute.For<ISmtModelFactory>(),
-                Substitute.For<ITransferEngineFactory>(),
-                Substitute.For<ITruecaserFactory>(),
-                options,
-                Substitute.For<ILogger<SmtTransferEngineStateService>>()
-            );
         }
     }
 }
