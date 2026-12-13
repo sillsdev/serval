@@ -225,7 +225,7 @@ public class ServalApiTests
 
     [TestCase(true)]
     [TestCase(false)]
-    public async Task Nmt_Paratext(bool postedit)
+    public async Task Nmt_Paratext(bool postEdit)
     {
         const string SourceLanguageCode = "en";
         const string TargetLanguageCode = "sbp";
@@ -256,6 +256,9 @@ public class ServalApiTests
                 ],
             },
         ];
+        _helperClient.TranslationBuildConfig.Model = "nllb-600m";
+        _helperClient.TranslationBuildConfig.Options =
+            "{\"max_steps\":50, \"use_key_terms\":true, \"train_params\": {\"per_device_train_batch_size\":4}, \"generate_params\":{\"num_beams\": 2}}";
 
         ParallelCorpusConfig textCorpus = await _helperClient.MakeParallelTextCorpus(
             ["1JN.txt"],
@@ -283,7 +286,7 @@ public class ServalApiTests
                 ],
             },
         ];
-        if (postedit)
+        if (postEdit)
         {
             _helperClient.TranslationBuildConfig.PostEditingOptions =
             [
@@ -296,11 +299,8 @@ public class ServalApiTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(build.State, Is.EqualTo(JobState.Completed), JsonSerializer.Serialize(build));
-            if (!postedit)
-            {
-                Assert.That(build.ExecutionData.AveragePretranslationConfidence, Is.GreaterThan(0.2));
-                Assert.That(build.ExecutionData.AverageAlignmentScore, Is.GreaterThan(0.1));
-            }
+            Assert.That(build.ExecutionData.AveragePretranslationConfidence, Is.GreaterThan(0.2));
+            Assert.That(build.ExecutionData.AverageAlignmentScore, Is.GreaterThan(0.1));
             Assert.That(build.DateCreated, Is.Not.Null);
             Assert.That(build.DateStarted, Is.Not.Null);
             Assert.That(build.DateFinished, Is.Not.Null);
@@ -312,8 +312,7 @@ public class ServalApiTests
             inferencingParallelCorpusId
         );
         Assert.That(translations, Is.Not.Empty);
-        if (!postedit)
-            Assert.That(translations[0].Confidence, Is.GreaterThan(0.0));
+        Assert.That(translations[0].Confidence, Is.GreaterThan(0.0));
 
         IList<Pretranslation> firstJohnTranslations =
             await _helperClient.TranslationEnginesClient.GetAllPretranslationsAsync(
