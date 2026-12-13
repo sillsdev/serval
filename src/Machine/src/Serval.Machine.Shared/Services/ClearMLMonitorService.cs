@@ -101,7 +101,6 @@ public abstract class ClearMLMonitorService<TEngine>(
                         EngineType.SmtTransfer => EngineGroup.Translation,
                         EngineType.Nmt => EngineGroup.Translation,
                         EngineType.LlmRemote => EngineGroup.Translation,
-                        EngineType.Statistical => EngineGroup.WordAlignment,
                         _ => throw new InvalidEnumArgumentException(
                             nameof(engine.Type),
                             (int)engine.Type,

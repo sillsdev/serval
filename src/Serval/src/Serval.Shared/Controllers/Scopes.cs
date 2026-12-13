@@ -7,11 +7,6 @@ public static class Scopes
     public const string UpdateTranslationEngines = "update:translation_engines";
     public const string DeleteTranslationEngines = "delete:translation_engines";
 
-    public const string CreateWordAlignmentEngines = "create:word_alignment_engines";
-    public const string ReadWordAlignmentEngines = "read:word_alignment_engines";
-    public const string UpdateWordAlignmentEngines = "update:word_alignment_engines";
-    public const string DeleteWordAlignmentEngines = "delete:word_alignment_engines";
-
     public const string CreateFiles = "create:files";
     public const string ReadFiles = "read:files";
     public const string UpdateFiles = "update:files";
@@ -29,10 +24,6 @@ public static class Scopes
             ReadTranslationEngines,
             UpdateTranslationEngines,
             DeleteTranslationEngines,
-            CreateWordAlignmentEngines,
-            ReadWordAlignmentEngines,
-            UpdateWordAlignmentEngines,
-            DeleteWordAlignmentEngines,
             CreateFiles,
             ReadFiles,
             UpdateFiles,
