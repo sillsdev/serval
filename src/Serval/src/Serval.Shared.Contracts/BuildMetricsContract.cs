@@ -9,9 +9,10 @@ public record LlmUsageMetricsContract
     public long? UnpricedRequestCount { get; init; }
 }
 
-public record LlmBuildMetricsContract
+public record BuildMetricsContract
 {
     public long? ExampleCorpusSize { get; init; }
+    public double? AverageTrainingDataAlignmentScore { get; init; }
     public LlmUsageMetricsContract? Llm { get; init; }
     public LlmUsageMetricsContract? PostEditLlm { get; init; }
 }

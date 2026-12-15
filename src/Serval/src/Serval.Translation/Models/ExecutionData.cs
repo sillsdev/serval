@@ -18,5 +18,6 @@ public record ExecutionData
     public string? ResolvedTargetLanguage { get; init; }
     public double? AveragePretranslationConfidence { get; init; }
     public double? AverageAlignmentScore { get; init; }
+    public double? AverageTrainingDataAlignmentScore { get; init; }
     public BuildUsage? Usage { get; init; }
 }
