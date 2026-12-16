@@ -34,10 +34,6 @@ public class ServalApiTests
         IList<Pretranslation> pretranslations =
             await _helperClient.TranslationEnginesClient.GetAllCorpusPretranslationsAsync(engineId, corpusId);
         Assert.That(pretranslations, Has.Count.GreaterThan(1));
-
-        // Test Suggestion
-        TranslationResult tResult = await _helperClient.TranslationEnginesClient.TranslateAsync(engineId, "Espíritu");
-        Assert.That(tResult.Translation, Is.EqualTo("Espíritu"));
     }
 
     [TestCase(true)]
@@ -77,10 +73,6 @@ public class ServalApiTests
             corpusId
         );
         Assert.That(pretranslations, Has.Count.GreaterThan(1));
-
-        // Test Suggestion
-        TranslationResult tResult = await _helperClient.TranslationEnginesClient.TranslateAsync(engineId, "Espíritu");
-        Assert.That(tResult.Translation, Is.EqualTo("Espíritu"));
     }
 
     [Test]
@@ -453,125 +445,6 @@ public class ServalApiTests
             Assert.That(build.State, Is.EqualTo(JobState.Completed), JsonSerializer.Serialize(build));
             Assert.That(pretranslations, Has.Count.GreaterThan(1));
         }
-    }
-
-    [TestCase(true)]
-    [TestCase(false)]
-    [Category("slow")]
-    public async Task Smt(bool legacyCorpus)
-    {
-        string engineId = await _helperClient.CreateNewEngineAsync("SmtTransfer", "es", "en", "SMT1");
-
-        // We do not use translation options for SMT builds
-        _helperClient.TranslationBuildConfig.Options = null;
-
-        // Validate that get word graph fails when the engine is not built
-        ServalApiException? ex = await Assert.ThrowsAsync<ServalApiException>(() =>
-            _helperClient.TranslationEnginesClient.GetWordGraphAsync(engineId, "verdad")
-        );
-        Assert.That(ex, Is.Not.Null);
-        Assert.That(ex.StatusCode, Is.EqualTo(409));
-
-        // Validate that a build can be started and canceled twice
-        await StartAndCancelTwiceAsync(engineId);
-
-        // Validate suggestion where one word is the corpus
-        string corpusId1 = await _helperClient.AddTextCorpusToEngineAsync(
-            engineId,
-            ["3JN"],
-            "es",
-            "en",
-            false,
-            legacyCorpus
-        );
-        string buildId = await _helperClient.BuildEngineAsync(engineId);
-        TranslationBuild build = await _helperClient.TranslationEnginesClient.GetBuildAsync(engineId, buildId);
-        Assert.That(build.State, Is.EqualTo(JobState.Completed), JsonSerializer.Serialize(build));
-        TranslationResult tResult = await _helperClient.TranslationEnginesClient.TranslateAsync(
-            engineId,
-            "verdad mundo"
-        );
-        Assert.That(tResult.Translation, Is.EqualTo("truth mundo"));
-
-        // Validate suggestion where both words are in the corpus
-        string corpusId2 = await _helperClient.AddTextCorpusToEngineAsync(
-            engineId,
-            ["1JN", "2JN"],
-            "es",
-            "en",
-            false,
-            legacyCorpus
-        );
-        string buildId2 = await _helperClient.BuildEngineAsync(engineId);
-        TranslationBuild build2 = await _helperClient.TranslationEnginesClient.GetBuildAsync(engineId, buildId2);
-        Assert.That(build2.State, Is.EqualTo(JobState.Completed), JsonSerializer.Serialize(build2));
-        TranslationResult tResult2 = await _helperClient.TranslationEnginesClient.TranslateAsync(
-            engineId,
-            "verdad mundo"
-        );
-        Assert.That(tResult2.Translation, Is.EqualTo("truth world"));
-
-        // Validate addition of a new segment
-        TranslationResult tResult3 = await _helperClient.TranslationEnginesClient.TranslateAsync(
-            engineId,
-            "ungidos espíritu"
-        );
-        Assert.That(tResult3.Translation, Is.EqualTo("ungidos spirit"));
-        await _helperClient.TranslationEnginesClient.TrainSegmentAsync(
-            engineId,
-            new SegmentPair
-            {
-                SourceSegment = "ungidos espíritu",
-                TargetSegment = "unction spirit",
-                SentenceStart = true,
-            }
-        );
-        TranslationResult tResult4 = await _helperClient.TranslationEnginesClient.TranslateAsync(
-            engineId,
-            "ungidos espíritu"
-        );
-        Assert.That(tResult4.Translation, Is.EqualTo("unction spirit"));
-
-        // Validate top `N` translations
-        const int N = 3;
-        ICollection<TranslationResult> results = await _helperClient.TranslationEnginesClient.TranslateNAsync(
-            engineId,
-            N,
-            "amor"
-        );
-        Assert.That(
-            results.MaxBy(t => t.Confidences.Average())?.Translation.Contains("love") ?? false,
-            message: "Expected best translation to contain 'love' but results were this:\n"
-                + JsonSerializer.Serialize(results)
-        );
-
-        // Validate confidence and corpus size
-        var engine = await _helperClient.TranslationEnginesClient.GetAsync(engineId);
-        Assert.That(engine.Confidence, Is.GreaterThan(25));
-        Assert.That(engine.CorpusSize, Is.EqualTo(133));
-
-        // Validate get word graph works after corpora removal then re-adding
-        await _helperClient.DeleteCorpusAsync(engineId, corpusId1, legacyCorpus);
-        await _helperClient.DeleteCorpusAsync(engineId, corpusId2, legacyCorpus);
-        await _helperClient.AddTextCorpusToEngineAsync(
-            engineId,
-            ["1JN", "2JN", "3JN"],
-            "es",
-            "en",
-            false,
-            legacyCorpus
-        );
-        string buildId3 = await _helperClient.BuildEngineAsync(engineId);
-        TranslationBuild build3 = await _helperClient.TranslationEnginesClient.GetBuildAsync(engineId, buildId3);
-        Assert.That(build3.State, Is.EqualTo(JobState.Completed), JsonSerializer.Serialize(build3));
-
-        WordGraph result = await _helperClient.TranslationEnginesClient.GetWordGraphAsync(engineId, "verdad");
-        Assert.That(result.SourceTokens, Has.Count.EqualTo(1));
-        Assert.That(
-            result.Arcs.MaxBy(arc => arc.Confidences.Average())?.TargetTokens.All(tk => tk == "truth"),
-            Is.True,
-            message: $"Best translation should have been 'truth' but returned word graph: \n{JsonSerializer.Serialize(result)}"
-        );
     }
 
     [TearDown]

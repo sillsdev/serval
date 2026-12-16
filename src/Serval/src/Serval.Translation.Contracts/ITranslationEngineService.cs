@@ -17,25 +17,6 @@ public interface ITranslationEngineService
         string? targetLanguage,
         CancellationToken cancellationToken = default
     );
-
-    Task<IReadOnlyList<TranslationResultContract>> TranslateAsync(
-        string engineId,
-        int n,
-        string segment,
-        CancellationToken cancellationToken = default
-    );
-    Task<WordGraphContract> GetWordGraphAsync(
-        string engineId,
-        string segment,
-        CancellationToken cancellationToken = default
-    );
-    Task TrainSegmentPairAsync(
-        string engineId,
-        string sourceSegment,
-        string targetSegment,
-        bool sentenceStart,
-        CancellationToken cancellationToken = default
-    );
     Task<ModelDownloadUrlContract> GetModelDownloadUrlAsync(
         string engineId,
         CancellationToken cancellationToken = default

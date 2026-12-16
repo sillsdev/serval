@@ -13,11 +13,7 @@ public class TranslationBuildJobService(
         // cancel a job that hasn't started yet
         TranslationEngine? engine = await Engines.UpdateAsync(
             e => e.EngineId == engineId && e.CurrentBuild != null && e.CurrentBuild.JobState == BuildJobState.Pending,
-            u =>
-            {
-                u.Unset(b => b.CurrentBuild);
-                u.Set(e => e.CollectTrainSegmentPairs, false);
-            },
+            u => u.Unset(b => b.CurrentBuild),
             returnOriginal: true,
             cancellationToken: cancellationToken
         );
@@ -57,7 +53,6 @@ public class TranslationBuildJobService(
             u =>
             {
                 u.Unset(e => e.CurrentBuild);
-                u.Set(e => e.CollectTrainSegmentPairs, false);
                 if (buildComplete)
                     u.Inc(e => e.BuildRevision);
             },
