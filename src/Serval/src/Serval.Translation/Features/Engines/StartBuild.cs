@@ -92,7 +92,7 @@ public class StartBuildHandler(
                     options["post_edit_model"] =
                         (options.TryGetValue("post_edit_model", out object? configuredModel) ? configuredModel : null)
                         ?? postEditingOptions[0].Model
-                        ?? "openai/gpt-6.1-terra";
+                        ?? "openai/gpt-6.1-sol";
                 }
                 if (
                     options?.TryGetValue("post_edit_model", out object? postEditModel) == true
