@@ -16,7 +16,6 @@ public class PlatformServiceTests
                 ExecutionData = new()
                 {
                     TrainCount = 42,
-                    Warnings = ["existing"],
                     Usage = new() { TotalCostCredits = 7 },
                 },
             }
@@ -49,7 +48,6 @@ public class PlatformServiceTests
 
         Build build = env.Builds.Get("b0");
         Assert.That(build.ExecutionData.TrainCount, Is.EqualTo(42));
-        Assert.That(build.ExecutionData.Warnings, Is.EqualTo(new[] { "existing" }));
         Assert.That(build.ExecutionData.AverageTrainingDataAlignmentScore, Is.EqualTo(0.73));
         Assert.That(build.ExecutionData.Usage!.TotalCostCredits, Is.EqualTo(0.03m));
         Assert.That(build.ExecutionData.Usage.TotalInputTokens, Is.EqualTo(120));

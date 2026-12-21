@@ -356,7 +356,6 @@ public class PlatformService(
                         PretranslateVerseCount = executionData.PretranslateVerseCount,
                         IsTrainFilteredByChapter = executionData.IsTrainFilteredByChapter,
                         IsPretranslateFilteredByChapter = executionData.IsPretranslateFilteredByChapter,
-                        Warnings = executionData.Warnings?.ToList() ?? [],
                         Diagnostics = executionData
                             .Diagnostics?.Select(d => new Diagnostic
                             {
@@ -570,12 +569,6 @@ public class PlatformService(
                         currentBuild?.ExecutionData.Diagnostics is null
                             ? [.. badBookConfidences]
                             : [.. currentBuild.ExecutionData.Diagnostics, .. badBookConfidences]
-                    );
-                    u.Set(
-                        b => b.ExecutionData.Warnings,
-                        currentBuild?.ExecutionData.Warnings is null
-                            ? [.. badBookConfidences.Select(d => d.Message)]
-                            : [.. currentBuild.ExecutionData.Warnings, .. badBookConfidences.Select(d => d.Message)]
                     );
                 }
             },

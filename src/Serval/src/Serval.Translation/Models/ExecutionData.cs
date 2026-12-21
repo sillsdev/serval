@@ -9,7 +9,6 @@ public record ExecutionData
     public bool? IsPretranslateFilteredByChapter { get; init; }
     public IReadOnlyDictionary<string, Dictionary<string, int>>? TrainVerseCount { get; init; }
     public IReadOnlyDictionary<string, Dictionary<string, int>>? PretranslateVerseCount { get; init; }
-    public IReadOnlyList<string>? Warnings { get; init; }
     public IReadOnlyList<Diagnostic>? Diagnostics { get; init; }
     public bool? DiagnosticsTruncated { get; init; }
     public string? EngineSourceLanguageTag { get; init; }

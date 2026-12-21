@@ -9,7 +9,6 @@ public record BuildExecutionData
     public bool? IsInferenceFilteredByChapter { get; init; }
     public IReadOnlyDictionary<string, Dictionary<string, int>>? TrainVerseCount { get; init; }
     public IReadOnlyDictionary<string, Dictionary<string, int>>? InferenceVerseCount { get; init; }
-    public IReadOnlyList<string>? Warnings { get; init; }
     public IReadOnlyList<DiagnosticContract>? Diagnostics { get; init; }
     public bool? DiagnosticsTruncated { get; init; }
     public string? EngineSourceLanguageTag { get; init; }

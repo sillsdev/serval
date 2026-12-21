@@ -246,7 +246,6 @@ public class DtoMapper(IUrlService urlService)
             TrainVerseCount = source.TrainVerseCount,
             IsPretranslateFilteredByChapter = source.IsPretranslateFilteredByChapter ?? false,
             IsTrainFilteredByChapter = source.IsTrainFilteredByChapter ?? false,
-            Warnings = source.Warnings ?? [],
             Diagnostics = source.Diagnostics?.Select(Map).ToList() ?? [],
             DiagnosticsTruncated = source.DiagnosticsTruncated,
             EngineSourceLanguageTag = source.EngineSourceLanguageTag,

@@ -77,22 +77,12 @@ public class NmtPreprocessBuildJob(
             modelName
         );
 
-        IReadOnlyList<string> warnings = diagnostics.Select(d => d.Message).ToList();
-
         int maxDiagnostics = BuildJobOptions.MaxDiagnostics;
         bool diagnosticsTruncated = false;
         if (diagnostics.Count > maxDiagnostics)
         {
             diagnosticsTruncated = true;
             diagnostics = diagnostics.OrderByDescending(d => d.Severity).Take(maxDiagnostics).ToList();
-        }
-
-        int maxWarnings = BuildJobOptions.MaxWarnings;
-        if (warnings.Count > maxWarnings)
-        {
-            string tooManyWarningsWarning =
-                $"There were {warnings.Count} warnings. Only the first {maxWarnings} are shown.";
-            warnings = [tooManyWarningsWarning, .. warnings.Take(maxWarnings)];
         }
 
         // Log summary of build data
@@ -108,7 +98,6 @@ public class NmtPreprocessBuildJob(
             { "EngineTargetLanguageTag", targetLanguageTag },
             { "SourceLanguageResolved", resolvedSourceLanguage },
             { "TargetLanguageResolved", resolvedTargetLanguage },
-            { "Warnings", new JsonArray(warnings.Select(w => JsonValue.Create(w)).ToArray()) },
         };
         Logger.LogInformation("{summary}", buildPreprocessSummary.ToJsonString());
         var executionData = new BuildExecutionData
@@ -120,7 +109,6 @@ public class NmtPreprocessBuildJob(
             InferenceVerseCount = stats.InferenceVerseCount,
             IsTrainFilteredByChapter = stats.IsTrainFilteredByChapter,
             IsInferenceFilteredByChapter = stats.IsInferenceFilteredByChapter,
-            Warnings = warnings,
             Diagnostics = diagnostics,
             DiagnosticsTruncated = diagnosticsTruncated,
             EngineSourceLanguageTag = sourceLanguageTag,
