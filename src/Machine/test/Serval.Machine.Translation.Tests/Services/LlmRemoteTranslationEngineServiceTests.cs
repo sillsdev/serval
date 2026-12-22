@@ -43,7 +43,7 @@ public class LlmRemoteTranslationEngineServiceTests
         }
     }
 
-    [TestCase(null, "{}", "openai/gpt-6.1-terra")]
+    [TestCase(null, "{}", "openai/gpt-6.1-sol")]
     [TestCase(null, "{\"model\":\"google/gemini-2.5-pro\"}", "google/gemini-2.5-pro")]
     [TestCase("openai/gpt-example", "{\"model\":\"google/gemini-2.5-pro\"}", "openai/gpt-example")]
     public async Task StartBuildAsync_SendsEffectiveModel(string? model, string options, string expected)
