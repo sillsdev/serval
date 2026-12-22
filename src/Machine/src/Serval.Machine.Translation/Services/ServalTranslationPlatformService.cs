@@ -112,7 +112,6 @@ public class ServalTranslationPlatformService(ITranslationPlatformService platfo
                 PretranslateVerseCount = executionData.InferenceVerseCount,
                 IsTrainFilteredByChapter = executionData.IsTrainFilteredByChapter,
                 IsPretranslateFilteredByChapter = executionData.IsInferenceFilteredByChapter,
-                Warnings = executionData.Warnings,
                 Diagnostics = executionData.Diagnostics,
                 DiagnosticsTruncated = executionData.DiagnosticsTruncated,
                 EngineSourceLanguageTag = executionData.EngineSourceLanguageTag,

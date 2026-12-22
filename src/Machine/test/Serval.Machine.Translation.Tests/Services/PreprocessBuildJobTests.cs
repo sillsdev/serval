@@ -15,7 +15,7 @@ public class PreprocessBuildJobTests
     }
 
     [Test]
-    public async Task RunAsync_BuildWarnings()
+    public async Task RunAsync_BuildDiagnostics()
     {
         TestEnvironment env = new();
         ParallelCorpusContract corpus1 = new()
@@ -167,7 +167,6 @@ public class PreprocessBuildJobTests
             .Returns(Flores200Support.None);
 
         await env.RunBuildJobAsync(corpus1, engineId: "engine3");
-        Assert.That(env.ExecutionData.Warnings, Has.Count.EqualTo(11));
         Assert.That(env.ExecutionData.Diagnostics, Has.Count.EqualTo(11));
         Assert.That(env.ExecutionData.DiagnosticsTruncated, Is.False);
 
@@ -319,10 +318,8 @@ public class PreprocessBuildJobTests
             Assert.That(data["modelName"] is string modelName && modelName == "nllb");
         }
 
-        env.BuildJobOptions.CurrentValue.Returns(new BuildJobOptions() { MaxWarnings = 1, MaxDiagnostics = 1 });
+        env.BuildJobOptions.CurrentValue.Returns(new BuildJobOptions { MaxDiagnostics = 1 });
         await env.RunBuildJobAsync(corpus1, engineId: "engine3");
-        // Two warnings after truncation + one warning mentioning that warnings were truncated
-        Assert.That(env.ExecutionData.Warnings, Has.Count.EqualTo(2));
         Assert.That(env.ExecutionData.Diagnostics, Has.Count.EqualTo(1));
         Assert.That(env.ExecutionData.DiagnosticsTruncated, Is.True);
 
@@ -363,7 +360,7 @@ public class PreprocessBuildJobTests
             .Returns(Task.CompletedTask);
 
         env.BuildJobOptions.ClearSubstitute();
-        env.BuildJobOptions.CurrentValue.Returns(new BuildJobOptions() { MaxWarnings = 1_000, MaxDiagnostics = 1_000 });
+        env.BuildJobOptions.CurrentValue.Returns(new BuildJobOptions { MaxDiagnostics = 1_000 });
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => env.RunBuildJobAsync(corpus1, engineId: "engine1"));
 
