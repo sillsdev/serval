@@ -365,7 +365,7 @@ public class EnginesHandlersTests
             );
     }
 
-    [TestCase("general-review", null, "openai/gpt-6.1-terra")]
+    [TestCase("general-review", null, "openai/gpt-6.1-sol")]
     [TestCase("general-review", "openai/gpt-example", "openai/gpt-example")]
     public async Task StartBuild_GeneralReview(string type, string? model, string expectedModel)
     {

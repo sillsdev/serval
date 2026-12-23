@@ -79,7 +79,7 @@ public class LlmRemoteTranslationEngineService(
             ? new JsonObject()
             : JsonNode.Parse(options) as JsonObject
                 ?? throw new InvalidOperationException("Build options must be a JSON object.");
-        model ??= buildOptions["model"]?.GetValue<string>() ?? "openai/gpt-6.1-terra";
+        model ??= buildOptions["model"]?.GetValue<string>() ?? "openai/gpt-6.1-sol";
         if (!LlmModelName.IsSupported(model))
         {
             throw new InvalidOperationException($"Unsupported LLM model '{model}'.");
